@@ -52,7 +52,14 @@ class EHRClient:
             r = self._token_request()
         if r.status_code != 200:
             raise EHRUnavailable(f"EHR simulator login failed: token request returned HTTP {r.status_code} {r.text[:200]}")
-        self._token = r.json()["access_token"]
+        try:
+            token = r.json()["access_token"]
+        except (ValueError, KeyError, TypeError) as e:
+            raise EHRUnavailable(
+                f"EHR simulator login failed: token reply has no access_token ({type(e).__name__}) {r.text[:200]}") from e
+        if not isinstance(token, str) or not token:
+            raise EHRUnavailable(f"EHR simulator login failed: token reply has an empty access_token {r.text[:200]}")
+        self._token = token
 
     def tool_definitions(self) -> list[dict]:
         r = self._request("GET", "/agent/tools")
@@ -80,7 +87,13 @@ class EHRClient:
             except ValueError:
                 detail = r.text
             raise EHRToolError(f"HTTP {r.status_code}: {str(detail)[:500]}")
-        return r.json().get("result")
+        try:
+            body = r.json()
+        except ValueError as e:
+            raise EHRToolError(f"The EHR returned invalid JSON: {r.text[:200]}") from e
+        if not isinstance(body, dict):
+            raise EHRToolError(f"The EHR returned an unexpected reply: {r.text[:200]}")
+        return body.get("result")
 
 
 def to_anthropic_tools(defs: list[dict]) -> list[dict]:

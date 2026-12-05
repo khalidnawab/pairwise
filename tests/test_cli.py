@@ -57,3 +57,15 @@ def test_export_command(tmp_path, monkeypatch, capsys):
     assert (tmp_path / "results.csv").exists()
     row = json.loads((tmp_path / "results.jsonl").read_text(encoding="utf-8"))
     assert row["signed_pref"] == 4
+
+
+def test_build_reports_chart_fetch_error(tmp_path, monkeypatch, capsys):
+    from pairwise.ehr import EHRToolError
+
+    setup(tmp_path, monkeypatch)
+
+    def boom(*a, **k):
+        raise EHRToolError("encounter 5 of patient 1679 could not be fetched: Encounter not found")
+    monkeypatch.setattr("pairwise.build.build_site", boom)
+    assert main(["build"]) == 3
+    assert "encounter 5" in capsys.readouterr().err

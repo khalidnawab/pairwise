@@ -123,3 +123,23 @@ def test_register_failure_is_unavailable():
     with pytest.raises(EHRUnavailable) as e:
         c.login()
     assert "login failed" in str(e.value) and "403" in str(e.value)
+
+
+@pytest.mark.parametrize("body", [b"<html>proxy error</html>", b"[1, 2]", b'"just a string"'])
+def test_non_json_200_tool_reply_is_tool_error(body):
+    def handler(request):
+        if request.url.path == "/auth/token":
+            return httpx.Response(200, json={"access_token": "tok"})
+        return httpx.Response(200, content=body)
+    c = EHRClient("http://sim", http=httpx.Client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(EHRToolError, match="invalid JSON|unexpected"):
+        c.call("open_chart", {"patient_id": 1})
+
+
+@pytest.mark.parametrize("body", [b"not json", b'{"token": "x"}', b"[]", b'{"access_token": ""}'])
+def test_bad_token_reply_is_unavailable(body):
+    def handler(request):
+        return httpx.Response(200, content=body)
+    c = EHRClient("http://sim", http=httpx.Client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(EHRUnavailable, match="login failed"):
+        c.login()

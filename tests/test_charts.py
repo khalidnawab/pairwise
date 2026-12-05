@@ -41,3 +41,21 @@ def test_cache_is_reused_unless_refreshed(tmp_path, fake_ehr, monkeypatch):
     assert len(fake_ehr.calls) == n
     load_or_fetch_chart(tmp_path, fake_ehr, tmp_path / "db", 1679, True, refresh=True)
     assert len(fake_ehr.calls) > n
+
+
+def test_fetch_chart_raises_when_an_encounter_detail_errors(fake_ehr, sim_fx):
+    import pytest
+
+    from pairwise.ehr import EHRToolError
+
+    bad_id = sim_fx["view_encounters"][0]["encounter_id"]
+    real = fake_ehr.call
+
+    def call(name, args):
+        if name == "view_encounter_detail" and args.get("encounter_id") == bad_id:
+            return {"error": "Encounter not found"}
+        return real(name, args)
+
+    fake_ehr.call = call
+    with pytest.raises(EHRToolError, match=str(bad_id)):
+        fetch_chart(fake_ehr, 1679, PROBLEMS)

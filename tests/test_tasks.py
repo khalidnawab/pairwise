@@ -73,3 +73,29 @@ def test_yaml_syntax_error_names_file(tmp_path):
     with pytest.raises(TaskError) as e:
         load_tasks(d)
     assert str(e.value).startswith("bad.yaml: invalid YAML:")
+
+
+@pytest.mark.parametrize("tid", ["con", "prn", "aux", "nul", "com1", "com9", "lpt1", "lpt9"])
+def test_windows_reserved_ids_are_rejected(tmp_path, tid):
+    d = write(tmp_path, "bad.yaml", f"- {{id: {tid}, patient_id: 1, prompt: x}}\n")
+    with pytest.raises(TaskError, match="reserved"):
+        load_tasks(d)
+
+
+def test_reserved_check_is_case_insensitive():
+    from pairwise.tasks import is_reserved_id
+
+    assert is_reserved_id("CON") and is_reserved_id("Lpt3") and is_reserved_id("nul")
+    assert not is_reserved_id("com10") and not is_reserved_id("console") and not is_reserved_id("con-1")
+
+
+@pytest.mark.parametrize("tid", ["com10", "console", "con-1", "lpt0", "com"])
+def test_near_reserved_ids_are_allowed(tmp_path, tid):
+    d = write(tmp_path, "ok.yaml", f"- {{id: {tid}, patient_id: 1, prompt: x}}\n")
+    assert [t.id for t in load_tasks(d)] == [tid]
+
+
+def test_template_base_id_that_is_reserved_is_rejected(tmp_path):
+    d = write(tmp_path, "bad.yaml", "- {id: aux, patient_ids: [1, 2], prompt: x}\n")
+    with pytest.raises(TaskError, match="reserved"):
+        load_tasks(d)

@@ -64,11 +64,11 @@ def cmd_run(paths: Paths, tasks, args) -> int:
 
 def cmd_build(paths: Paths, tasks, args) -> int:
     from .build import build_site
-    from .ehr import EHRClient, EHRUnavailable
+    from .ehr import EHRClient, EHRToolError, EHRUnavailable
 
     try:
         result = build_site(paths, tasks, EHRClient(sim_url()), refresh_charts=args.refresh_charts)
-    except EHRUnavailable as e:
+    except (EHRUnavailable, EHRToolError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 3
     for task_id, reason in result.skipped:

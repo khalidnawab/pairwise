@@ -117,3 +117,75 @@ def test_run_tasks_skips_existing_and_records_failures(tmp_path, fake_ehr, monke
     assert read_json(tmp_path / "good" / "model.json")["final_text"] == "Fine."
     assert "RunFailed" in read_json(tmp_path / "bad" / "error.json")["error"]
     json.dumps(read_json(tmp_path / "good" / "model.json"))
+
+
+class RaisingClient(FakeClient):
+    """Scripted responses; an exception in the script is raised instead of returned."""
+
+    def _create(self, **kw):
+        resp = super()._create(**kw)
+        if isinstance(resp, BaseException):
+            raise resp
+        return resp
+
+
+def test_api_error_mid_run_keeps_the_trace(fake_ehr):
+    import anthropic
+    import httpx
+
+    err = anthropic.APIConnectionError(request=httpx.Request("POST", "https://x"))
+    client = RaisingClient([
+        response("tool_use", tool_use("tu1", "open_chart", patient_id=1679)),
+        err,
+    ])
+    with pytest.raises(RunFailed, match="API error") as e:
+        run_task(TASK, ehr=fake_ehr, client=client, chart_problems=PROBLEMS, settings=RunSettings())
+    assert e.value.__cause__ is err
+    rec = e.value.record
+    assert rec is not None and len(rec["turns"]) == 1
+    assert rec["turns"][0]["tool_calls"][0]["name"] == "open_chart"
+    assert rec["tool_calls_used"] == 1
+
+
+def test_api_error_run_is_recorded_with_trace(tmp_path, fake_ehr, monkeypatch):
+    import anthropic
+    import httpx
+
+    monkeypatch.setattr("pairwise.runner.load_chart_problems", lambda db, pid: PROBLEMS)
+    client = RaisingClient([
+        response("tool_use", tool_use("tu1", "open_chart", patient_id=1679)),
+        anthropic.APIConnectionError(request=httpx.Request("POST", "https://x")),
+    ])
+    summary = run_tasks([TASK], runs_dir=tmp_path, ehr=fake_ehr, client=client,
+                        db_path=tmp_path / "x.db", log=lambda *_: None)
+    assert summary["failed"] == [TASK.id]
+    err = read_json(tmp_path / TASK.id / "error.json")
+    assert "API error" in err["error"] and err["record"]["turns"]
+
+
+def test_calls_beyond_budget_are_not_counted(fake_ehr):
+    client = FakeClient([
+        response("tool_use", tool_use("a", "open_chart", patient_id=1679),
+                 tool_use("b", "view_encounters", patient_id=1679),
+                 tool_use("c", "view_medications", patient_id=1679)),
+        response("end_turn", text("Final.")),
+    ])
+    rec = run_task(TASK, ehr=fake_ehr, client=client, chart_problems=PROBLEMS,
+                   settings=RunSettings(tool_budget=2))
+    assert rec["tool_calls_used"] == 2 and rec["budget_exhausted"] is True
+    calls = rec["turns"][0]["tool_calls"]
+    assert [c["is_error"] for c in calls] == [False, False, True]
+    assert calls[2]["result"] == {"error": "Tool budget exhausted."}
+    assert [n for n, _ in fake_ehr.calls] == ["open_chart", "view_encounters"]
+
+
+def test_pause_turn_continues_the_loop(fake_ehr):
+    paused = response("pause_turn", text("Thinking..."))
+    client = FakeClient([paused, response("end_turn", text("Done."))])
+    rec = run_task(TASK, ehr=fake_ehr, client=client, chart_problems=PROBLEMS, settings=RunSettings())
+    assert rec["final_text"] == "Done."
+    assert [t["stop_reason"] for t in rec["turns"]] == ["pause_turn", "end_turn"]
+    second = client.requests[1]["messages"]
+    assert len(second) == 2 and second[-1] == {"role": "assistant", "content": paused.content}
+    assert "tool_choice" not in client.requests[1]
+    assert rec["tool_calls_used"] == 0

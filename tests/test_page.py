@@ -64,3 +64,12 @@ def test_script_parses(tmp_path):
     js = tmp_path / "page.js"
     js.write_text(scripts[0], encoding="utf-8")
     subprocess.run(["node", "--check", str(js)], check=True)
+
+
+def test_submit_does_not_touch_the_shared_draft_timer_after_awaiting():
+    # After the await the rater may be on another task with its own pending draft write;
+    # clearing the shared timer then would drop that draft.
+    body = re.search(r"async function onSubmit\(ev\) \{(.*?)\n  \}\n", html(), re.S).group(1)
+    before, after = body.split("await writeWithRetry", 1)
+    assert "draftTimer" not in after
+    assert "if (draftTask === t) flushDraft();" in before

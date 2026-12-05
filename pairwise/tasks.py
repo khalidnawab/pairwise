@@ -10,6 +10,13 @@ ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 OPTIONAL_FIELDS = {"model", "max_tokens", "effort", "mask"}
 ALLOWED_FIELDS = {"id", "prompt", "patient_id", "patient_ids"} | OPTIONAL_FIELDS
+# Task ids become directory names under runs/; Windows cannot create these.
+RESERVED_IDS = frozenset({"con", "prn", "aux", "nul", *(f"com{n}" for n in range(1, 10)),
+                          *(f"lpt{n}" for n in range(1, 10))})
+
+
+def is_reserved_id(task_id: str) -> bool:
+    return task_id.lower() in RESERVED_IDS
 
 
 class TaskError(ValueError):
@@ -71,6 +78,8 @@ def _expand(entry, file: Path, i: int) -> list[Task]:
     task_id, prompt = entry.get("id"), entry.get("prompt")
     if not isinstance(task_id, str) or not ID_RE.match(task_id):
         raise _err(file, i, f"id {task_id!r} must match {ID_RE.pattern}")
+    if is_reserved_id(task_id):
+        raise _err(file, i, f"id {task_id!r} is a reserved device name on Windows; choose another id")
     if not isinstance(prompt, str) or not prompt.strip():
         raise _err(file, i, "prompt must be a non-empty string")
     if ("patient_id" in entry) == ("patient_ids" in entry):

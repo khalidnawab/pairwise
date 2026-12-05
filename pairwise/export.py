@@ -38,13 +38,35 @@ def preference_parts(pref) -> tuple[int, int]:
     return (1, 5 - pref) if pref <= 4 else (2, pref - 4)
 
 
+def _key_version(entry, version) -> dict | None:
+    """The key's record for this version, or None if missing or malformed."""
+    if not isinstance(entry, dict) or not isinstance(entry.get("versions"), dict):
+        return None
+    k = entry["versions"].get(version)
+    if not isinstance(k, dict) or k.get("model_slot") not in (1, 2) or isinstance(k.get("model_slot"), bool):
+        return None
+    return k
+
+
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe(value):
+    """Stop spreadsheets from evaluating a text cell as a formula."""
+    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
 def rows_from(docs: list[tuple[str, dict]], key: dict, names: dict[str, str]) -> list[dict]:
     rows = []
     for rater_id, body in docs:
         for task_id, r in sorted((body.get("tasks") or {}).items()):
+            if not isinstance(r, dict):
+                r = {}
             entry = key.get("tasks", {}).get(task_id)
             version = r.get("version")
-            k = entry["versions"].get(version) if entry else None
+            k = _key_version(entry, version)
             row = dict.fromkeys(CSV_COLUMNS)
             try:
                 preferred, strength = preference_parts(r.get("preference"))
@@ -73,7 +95,7 @@ def rows_from(docs: list[tuple[str, dict]], key: dict, names: dict[str, str]) ->
             hs = 3 - ms
             sides = {"model": f"r{ms}", "human": f"r{hs}"}
             signed = strength if preferred == hs else -strength
-            row.update(version_status="current" if version == entry["latest"] else "stale",
+            row.update(version_status="current" if version == entry.get("latest") else "stale",
                        model_slot=ms, model=k.get("model"), prefers_human=preferred == hs,
                        human_pref_strength=strength, signed_pref=signed)
             for who, side in sides.items():
@@ -95,7 +117,7 @@ def write_results(rows: list[dict], out_dir: Path) -> tuple[Path, Path]:
         w = csv.DictWriter(f, fieldnames=list(CSV_COLUMNS))
         w.writeheader()
         for row in rows:
-            w.writerow({k: ("" if row.get(k) is None else row.get(k)) for k in CSV_COLUMNS})
+            w.writerow({k: ("" if row.get(k) is None else _csv_safe(row.get(k))) for k in CSV_COLUMNS})
     with open(jsonl_path, "w", encoding="utf-8") as f:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")

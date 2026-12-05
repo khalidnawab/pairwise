@@ -424,6 +424,8 @@ textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8
     r.version = t.version;
     r.submitted_at = new Date().toISOString();
     const tasks = Object.assign({}, state.mine, { [t.id]: r });
+    // Settle this task's pending draft now; after the await the timer may belong to another task.
+    if (draftTask === t) flushDraft();
     state.saving = true;
     syncForm();
     try {
@@ -431,8 +433,6 @@ textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8
       state.mine = tasks;
       state.dirty = false;
       state.unsent = false;
-      clearTimeout(draftTimer);
-      draftTimer = null;
       store.del(draftKey(t));
       state.saving = false;
       renderQueue();

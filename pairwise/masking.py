@@ -8,21 +8,44 @@ which are the benchmark's reference answers.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
 
 OUTCOME_SECTIONS = frozenset({"assessment", "plan"})
+# What the simulator itself answers for a section the caller may not see; runner.execute_tool
+# treats a dict whose only key is "error" as a failed tool call.
+SECTION_NOT_FOUND = {"error": "Section not found or access denied"}
+
+
+def _norm_type(value: Any) -> str:
+    return re.sub(r"[\s-]+", "_", str(value).strip().lower())
+
+
+def is_outcome_type(value: Any) -> bool:
+    """True for assessment/plan section types, including variants like "Assessment and Plan"."""
+    t = _norm_type(value)
+    return t in OUTCOME_SECTIONS or "assessment" in t or t.endswith("_plan") or t.startswith("plan_")
+
+
+def _is_outcome_section(obj: Any) -> bool:
+    return isinstance(obj, dict) and "section_type" in obj and is_outcome_type(obj["section_type"])
 
 
 def strip_outcome_sections(obj: Any) -> Any:
-    """Recursively drop assessment/plan section entries (returns new objects)."""
+    """Recursively remove assessment/plan sections (returns new objects).
+
+    Outcome sections inside lists are dropped; an outcome section that is itself the object
+    (e.g. a view_section reply) or a dict value becomes the simulator's not-found error.
+    """
     if isinstance(obj, list):
-        return [strip_outcome_sections(i) for i in obj
-                if not (isinstance(i, dict) and str(i.get("section_type", "")).lower() in OUTCOME_SECTIONS)]
+        return [strip_outcome_sections(i) for i in obj if not _is_outcome_section(i)]
     if isinstance(obj, dict):
+        if _is_outcome_section(obj):
+            return dict(SECTION_NOT_FOUND)
         return {k: strip_outcome_sections(v) for k, v in obj.items()
-                if not (k.lower() in OUTCOME_SECTIONS and isinstance(v, str))}
+                if not (isinstance(v, str) and is_outcome_type(k))}
     return obj
 
 

@@ -109,7 +109,12 @@ def run_task(task: Task, *, ehr, client, chart_problems: list[dict], settings: R
                     "turns": [], "usage": {f: 0 for f in USAGE_FIELDS}}
     calls_used, final, fallback_used, served_by = 0, False, False, set()
     while True:
-        resp = _create(client, settings, messages, tools, final)
+        try:
+            resp = _create(client, settings, messages, tools, final)
+        except anthropic.APIError as e:
+            record.update(tool_calls_used=calls_used, budget_exhausted=final, served_by=sorted(served_by),
+                          fallback_used=fallback_used, finished_at=_now(), error=f"{type(e).__name__}: {e}")
+            raise RunFailed(f"API error: {type(e).__name__}: {e}", record) from e
         for f in USAGE_FIELDS:
             record["usage"][f] += getattr(resp.usage, f, 0) or 0
         served_by.add(resp.model)
@@ -125,12 +130,12 @@ def run_task(task: Task, *, ehr, client, chart_problems: list[dict], settings: R
         for b in resp.content:
             if getattr(b, "type", None) != "tool_use":
                 continue
-            calls_used += 1
             args = dict(b.input or {})
             t0 = time.perf_counter()
-            if calls_used > settings.tool_budget:
+            if calls_used >= settings.tool_budget:
                 out, is_error = {"error": "Tool budget exhausted."}, True
             else:
+                calls_used += 1
                 out, is_error = execute_tool(ehr, b.name, args, chart_problems, task.mask)
             turn["tool_calls"].append({"id": b.id, "name": b.name, "input": args, "result": out,
                                        "is_error": is_error, "ms": round((time.perf_counter() - t0) * 1000)})

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .ehr import EHRToolError
 from .io import read_json, write_json
 from .masking import load_chart_problems, mask
 
@@ -27,8 +28,9 @@ def fetch_chart(ehr, patient_id: int, chart_problems: list[dict], *, mask_enable
     encounters = []
     for e in get("view_encounters", patient_id=patient_id) or []:
         d = get("view_encounter_detail", encounter_id=e["encounter_id"])
-        if not isinstance(d, dict) or "sections" not in d:
-            continue
+        if not isinstance(d, dict) or not isinstance(d.get("sections"), list):
+            detail = d.get("error") if isinstance(d, dict) and "error" in d else repr(d)[:200]
+            raise EHRToolError(f"encounter {e['encounter_id']} of patient {patient_id} could not be fetched: {detail}")
         sections = sorted(d["sections"], key=lambda s: s.get("section_order") or 0)
         encounters.append({
             "encounter_id": d.get("encounter_id"), "date": d.get("date"), "type": d.get("type"),

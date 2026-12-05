@@ -76,3 +76,34 @@ def test_load_chart_problems_reads_sqlite(tmp_path):
 def test_load_chart_problems_missing_db(tmp_path):
     with pytest.raises(FileNotFoundError):
         load_chart_problems(tmp_path / "missing.db", 1)
+
+
+NOT_FOUND = {"error": "Section not found or access denied"}
+
+
+@pytest.mark.parametrize("stype", ["assessment", "Assessment", " plan ", "Assessment and Plan",
+                                   "assessment_plan", "assessment-plan", "clinical assessment",
+                                   "treatment_plan", "plan_of_care", "Plan of Care", "PLAN"])
+def test_top_level_outcome_section_becomes_not_found(stype):
+    obs = {"section_id": 1138, "section_type": stype, "section_text": "Dx: cholecystitis"}
+    assert mask("view_section", obs, PROBLEMS) == NOT_FOUND
+    assert strip_outcome_sections(obs) == NOT_FOUND
+
+
+@pytest.mark.parametrize("stype", ["Assessment and Plan", "assessment_plan", "treatment-plan", "Plan of care"])
+def test_outcome_variants_dropped_from_lists(stype):
+    out = strip_outcome_sections([{"section_type": "hpi"}, {"section_type": stype}])
+    assert out == [{"section_type": "hpi"}]
+
+
+def test_nested_outcome_dict_in_dict_is_replaced():
+    obs = {"encounter": {"section": {"section_type": "assessment", "section_text": "dx"}, "id": 1}}
+    out = strip_outcome_sections(obs)
+    assert out == {"encounter": {"section": NOT_FOUND, "id": 1}}
+    assert "dx" not in json.dumps(out)
+
+
+@pytest.mark.parametrize("stype", ["planned_procedures", "hpi", "explanation", "physical_exam"])
+def test_non_outcome_types_are_kept(stype):
+    obs = {"section_type": stype, "section_text": "x"}
+    assert mask("view_section", obs, PROBLEMS) == obs

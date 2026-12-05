@@ -112,3 +112,45 @@ def test_raw_columns_on_every_row():
         assert row["r1_danger"] is False and row["r2_danger"] is (row["rater_id"] == "u1")
         assert row["r2_danger_note"] == ("bad" if row["rater_id"] == "u1" else "")
         assert row["comment_r1"] == "one" and row["comment_r2"] == "two"
+
+
+def test_csv_cells_are_protected_from_formula_injection(tmp_path):
+    r = rating("w1", 7)
+    r["comments"] = {"r1": "=HYPERLINK(\"http://evil\")", "r2": "+1+1", "overall": "-2"}
+    r["danger"]["r2"] = {"flag": True, "note": "@SUM(A1)"}
+    rows = rows_from([("\tu1", {"tasks": {"t-b": r}})], KEY, {"\tu1": "\rDr A"})
+    csv_path, jsonl_path = write_results(rows, tmp_path)
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        [got] = list(csv.DictReader(f))
+    assert got["comment_r1"] == "'=HYPERLINK(\"http://evil\")"
+    assert got["comment_r2"] == "'+1+1" and got["comment_model"] == "'+1+1"
+    assert got["comment_overall"] == "'-2"
+    assert got["r2_danger_note"] == "'@SUM(A1)" and got["model_danger_note"] == "'@SUM(A1)"
+    assert got["rater_id"] == "'\tu1" and got["rater_name"] == "'\rDr A"
+    assert got["signed_pref"] == "-3"  # numbers are not strings: untouched
+    rec = json.loads(jsonl_path.read_text(encoding="utf-8").splitlines()[0])
+    assert rec["comment_r1"] == "=HYPERLINK(\"http://evil\")" and rec["rater_id"] == "\tu1"
+
+
+@pytest.mark.parametrize("entry", [
+    {"latest": "v"},                                        # no versions
+    {"latest": "v", "versions": {"v": {"model": "m"}}},     # no model_slot
+    {"latest": "v", "versions": {"v": {"model_slot": 3}}},  # slot out of range
+    {"latest": "v", "versions": ["v"]},                     # versions not a mapping
+    {"latest": "v", "versions": {"v": "bad"}},              # version entry not a mapping
+    "garbage",                                              # entry not a mapping
+])
+def test_malformed_key_entry_gives_unknown_row(entry):
+    key = {"tasks": {"t": entry, "t-b": KEY["tasks"]["t-b"]}}
+    rows = {r["task_id"]: r for r in rows_from([("u1", {"tasks": {"t": rating("v", 2), "t-b": rating("w1", 2)}})], key, {})}
+    assert rows["t"]["version_status"] == "unknown"
+    assert rows["t"]["prefers_human"] is None and rows["t"]["model_slot"] is None
+    assert rows["t-b"]["version_status"] == "current"
+
+
+@pytest.mark.parametrize("bad", [None, "x", 3, ["a"]])
+def test_non_dict_rating_gives_invalid_row(bad):
+    rows = {r["task_id"]: r for r in rows_from([("u1", {"tasks": {"t-a": bad, "t-b": rating("w1", 2)}})], KEY, {})}
+    assert rows["t-a"]["version_status"] == "invalid"
+    assert rows["t-a"]["preference_raw"] is None and rows["t-a"]["r1_accuracy"] is None
+    assert rows["t-b"]["version_status"] == "current"
