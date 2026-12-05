@@ -95,7 +95,7 @@ The owner writes `runs/<id>/ideal.md` as Markdown. The pipeline only reads it. `
   It's cached in `runs/_charts/<patient_id>.json`; `--refresh-charts` re-fetches.
 - **Order.** Response 1 or 2 is chosen with a random generator seeded with the task ID, so the order is stable across rebuilds.
 - **Task version.** The first 12 hex characters of the SHA-256 of the prompt, the model response and the owner's response.
-- **Key.** `key.json` maps each task ID to `{version, model_slot: 1|2, model: <model id>}`, merged with earlier entries. It is never published.
+- **Key.** `key.json` is `{tasks: {<task id>: {latest: <version>, versions: {<version>: {model_slot: 1|2, model, served_by}}}}}`. Older versions are kept, so ratings of an earlier version can still be unblinded. It is never published.
 - **Page payload.** Per task: ID, version, patient ID, prompt, `response_1`, `response_2`, plus the charts, deduplicated by patient. It contains no slot labels, model names, trace or key data.
 - **Self-identification warning.** Build warns, without failing, when a response contains phrases that could reveal its source (for example "as an AI", "Claude", "language model"), so the owner can edit before publishing.
 - **Output.** `site/index.html`: a single self-contained file, built from the template in `pairwise/page/` with the payload inlined as JSON.
@@ -122,13 +122,13 @@ Layout A (side by side), styled like an EHR, with light and dark themes. Works a
 ### 7. Ratings storage (artifact `db` capability)
 
 - The page is published as one Claude artifact. It declares the `db` and `user` capabilities. Republishing updates the same URL, and ratings persist in the database.
-- **Record:** one document per rater per task, holding the rater ID (`user.id()`), task ID, task version, the answers, and created and updated times.
-- **Access rules:** each rater reads and writes only their own documents; the owner (admin) reads all. The exact `rules` are settled in the implementation plan, against `db.d.ts`.
-- **Sharing:** raters are shared as viewers or contributors, never editors, because editors could read all ratings. The publish hand-off message says this.
+- **Record:** one document per rater at `ratings/<user id>`: `{rater, updated_at, tasks: {<task id>: {version, preference, scores, danger, comments, submitted_at}}}`. Each save writes the whole document with `set`.
+- **Access rules:** `[{path: "ratings", read: "admin", write: "owner"}, {path: "ratings/{self}", read: "interact", write: "interact"}]`. Each Contributor reads and writes only their own document; the owner and editors read all of them; only the owner can change someone else's.
+- **Sharing:** raters must hold **Contributor** access. Viewers and outside guests (who hold `view`) can't write, and editors could read every rater's ratings. The publish hand-off message says this.
 
 ### 8. Export (`pairwise/export.py`, CLI `pairwise export`)
 
-Input is a JSON dump of the ratings collection. Claude produces it with `ArtifactData` `list` on request and saves it to `runs/_ratings.json`. The export joins each rating with `key.json` on task ID and version; a version mismatch is kept, but flagged.
+Input is a JSON dump of the ratings collection. Claude produces it with `ArtifactData` `list` on request and saves it to `runs/_ratings.json`. The export joins each rating with `key.json` on task ID and version; a rating on an older version is unblinded through that version's key entry and marked `stale`; an unknown version is marked `unknown`.
 
 It writes `results.jsonl` (full records) and `results.csv` (one row per rating) with:
 - Rater name: resolved from the rater ID when Claude supplies a name map, otherwise the ID.
