@@ -1,0 +1,11 @@
+synthetic_hospital/
+runs/
+key.json
+site/
+.venv/
+.superpowers/
+__pycache__/
+*.pyc
+results*.csv
+results*.jsonl
+.env
