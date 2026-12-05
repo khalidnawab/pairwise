@@ -12,6 +12,8 @@ export ANTHROPIC_API_KEY=...                               # or `ant auth login`
 
 In PowerShell, set the key with `$env:ANTHROPIC_API_KEY="..."` instead of `export`.
 
+Or put it in a `.env` file at the project root (git-ignored), one `NAME=value` per line, e.g. `ANTHROPIC_API_KEY=sk-ant-...`. The CLI loads it on start; a variable already set in your shell wins.
+
 ## Workflow
 
 1. **Write tasks** in `tasks/*.yaml` (see `tasks/example.yaml`).

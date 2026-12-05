@@ -55,3 +55,29 @@ def default_paths() -> Paths:
 
 def sim_url() -> str:
     return os.environ.get("PAIRWISE_SIM_URL", DEFAULT_SIM_URL)
+
+
+def load_dotenv(path: Path) -> list[str]:
+    """Load KEY=VALUE lines from `path` into os.environ without overriding variables already set.
+
+    Blank lines and lines starting with # are skipped; an optional `export ` prefix and matching
+    surrounding quotes are removed. Returns the names that were set. A missing file is ignored.
+    """
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except FileNotFoundError:
+        return []
+    loaded = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        name = name.strip().removeprefix("export ").strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if name and name not in os.environ:
+            os.environ[name] = value
+            loaded.append(name)
+    return loaded

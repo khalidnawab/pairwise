@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from .build import read_ideal, run_mismatch
-from .config import Paths, default_paths, sim_url
+from .config import Paths, default_paths, load_dotenv, sim_url
 from .io import read_json
 from .tasks import EFFORTS, Task, TaskError, load_tasks
 
@@ -164,6 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     paths = default_paths()
+    load_dotenv(paths.root / ".env")
     if args.cmd == "export":
         return cmd_export(paths, args)
     try:
