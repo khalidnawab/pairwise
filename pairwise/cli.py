@@ -127,6 +127,37 @@ def cmd_export(paths: Paths, args) -> int:
     return 0
 
 
+def cmd_studio(paths: Paths, args) -> int:
+    import webbrowser
+
+    import anthropic
+
+    from . import runner
+    from .ehr import EHRClient
+    from .studio import Studio, make_server
+
+    studio = Studio(paths, ehr_factory=lambda: EHRClient(sim_url()), client_factory=anthropic.Anthropic,
+                    has_credentials=runner.has_credentials)
+    try:
+        server = make_server(studio, port=args.port)
+    except OSError as e:
+        print(f"error: can't listen on port {args.port} ({e}). Try --port with another number.", file=sys.stderr)
+        return 2
+    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    print(f"Pairwise Studio is running at {url}  (Ctrl+C to stop)")
+    if not runner.has_credentials():
+        print(f"note: {runner.CREDENTIALS_MESSAGE} You can browse charts, but runs will fail until you do.")
+    if not args.no_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    finally:
+        server.server_close()
+    return 0
+
+
 def _positive_int(value: str) -> int:
     try:
         n = int(value)
@@ -153,6 +184,9 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--no-fallbacks", action="store_true", help="don't let another model answer if this one refuses")
     build = sub.add_parser("build", help="build site/index.html from ready tasks")
     build.add_argument("--refresh-charts", action="store_true", help="refetch cached charts from the simulator")
+    studio = sub.add_parser("studio", help="open the authoring app in your browser (charts, prompts, runs, your responses)")
+    studio.add_argument("--port", type=int, default=8765, help="local port (default 8765)")
+    studio.add_argument("--no-browser", action="store_true", help="don't open a browser window")
     export = sub.add_parser("export", help="join exported ratings with key.json")
     export.add_argument("--ratings", type=Path, help="exported ratings JSON (default: runs/_ratings.json)")
     export.add_argument("--names", type=Path, help="rater id -> name JSON map (default: runs/_raters.json, optional)")
@@ -167,6 +201,8 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv(paths.root / ".env")
     if args.cmd == "export":
         return cmd_export(paths, args)
+    if args.cmd == "studio":
+        return cmd_studio(paths, args)
     try:
         tasks = load_tasks(paths.tasks_dir)
     except TaskError as e:

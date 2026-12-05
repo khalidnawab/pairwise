@@ -98,24 +98,31 @@ def _expand(entry, file: Path, i: int) -> list[Task]:
     ]
 
 
-def load_tasks(tasks_dir: Path) -> list[Task]:
+def task_files(tasks_dir: Path) -> list[Path]:
     tasks_dir = Path(tasks_dir)
     if not tasks_dir.exists():
         return []
-    files = sorted([*tasks_dir.glob("*.yaml"), *tasks_dir.glob("*.yml")], key=lambda p: p.name)
+    return sorted([*tasks_dir.glob("*.yaml"), *tasks_dir.glob("*.yml")], key=lambda p: p.name)
+
+
+def load_task_file(file: Path) -> list[tuple[int, Task]]:
+    """(entry index, task) pairs of one file; ids are unique-checked across files by load_tasks."""
+    try:
+        data = yaml.safe_load(file.read_text(encoding="utf-8")) or []
+    except yaml.YAMLError as e:
+        raise TaskError(f"{file.name}: invalid YAML: {e}") from e
+    if not isinstance(data, list):
+        raise TaskError(f"{file.name}: top level must be a list of tasks")
+    return [(i, task) for i, entry in enumerate(data) for task in _expand(entry, file, i)]
+
+
+def load_tasks(tasks_dir: Path) -> list[Task]:
     tasks: list[Task] = []
     seen: dict[str, str] = {}
-    for file in files:
-        try:
-            data = yaml.safe_load(file.read_text(encoding="utf-8")) or []
-        except yaml.YAMLError as e:
-            raise TaskError(f"{file.name}: invalid YAML: {e}") from e
-        if not isinstance(data, list):
-            raise TaskError(f"{file.name}: top level must be a list of tasks")
-        for i, entry in enumerate(data):
-            for task in _expand(entry, file, i):
-                if task.id in seen:
-                    raise TaskError(f"{file.name} entry {i + 1}: duplicate task id {task.id!r} (also in {seen[task.id]})")
-                seen[task.id] = file.name
-                tasks.append(task)
+    for file in task_files(tasks_dir):
+        for i, task in load_task_file(file):
+            if task.id in seen:
+                raise TaskError(f"{file.name} entry {i + 1}: duplicate task id {task.id!r} (also in {seen[task.id]})")
+            seen[task.id] = file.name
+            tasks.append(task)
     return tasks

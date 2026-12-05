@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pairwise Studio</title>
+<style>
+:root{--bg:#eef2f6;--panel:#fff;--panel-2:#f6f8fb;--ink:#1b2430;--ink-2:#4f5d6e;--line:#d3dbe4;--brand:#1f4e79;--brand-ink:#fff;--accent:#2f6fb0;--warn-bg:#fff6dc;--warn-line:#e8c766;--danger:#b3261e;--danger-bg:#fdecea;--ok:#1e7a46;--ok-bg:#e6f4ec;--mark:#ffe58a;--hid-bg:#f4ecfb;--hid-line:#9b6dc6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f141a;--panel:#161d25;--panel-2:#1c2530;--ink:#e3e9ef;--ink-2:#9aa8b6;--line:#2b3744;--brand:#173b5c;--brand-ink:#eaf2fa;--accent:#6aa7e0;--warn-bg:#3a2f12;--warn-line:#7a6421;--danger:#f2877f;--danger-bg:#3b1715;--ok:#5fc88e;--ok-bg:#15301f;--mark:#7a6520;--hid-bg:#2a1f36;--hid-line:#b48ee0;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f141a;--panel:#161d25;--panel-2:#1c2530;--ink:#e3e9ef;--ink-2:#9aa8b6;--line:#2b3744;--brand:#173b5c;--brand-ink:#eaf2fa;--accent:#6aa7e0;--warn-bg:#3a2f12;--warn-line:#7a6421;--danger:#f2877f;--danger-bg:#3b1715;--ok:#5fc88e;--ok-bg:#15301f;--mark:#7a6520;--hid-bg:#2a1f36;--hid-line:#b48ee0;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.topbar{background:var(--brand);color:var(--brand-ink);padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.topbar h1{font-size:16px;margin:0 8px 0 0}
+.topbar label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.topbar .spacer{flex:1}
+.topbar button,.topbar a{background:transparent;border:1px solid currentColor;color:inherit;border-radius:6px;padding:4px 10px;text-decoration:none}
+#build-status{font-size:12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px}
+@media (min-width:1100px){.layout{grid-template-columns:290px minmax(0,1fr) minmax(0,1.15fr);height:calc(100vh - 50px)}.pane{overflow:auto}}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.muted{color:var(--ink-2)}.small{font-size:12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:8px}
+.seg button{flex:1;border:0;background:var(--panel-2);padding:6px}
+.seg button.on{background:var(--accent);color:#fff;font-weight:600}
+input[type=search],input[type=text],select,textarea{width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2)}
+textarea{resize:vertical}
+.item{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 4px}
+.item:hover{background:var(--panel-2)}
+.item.on{background:var(--panel-2);box-shadow:inset 3px 0 0 var(--accent)}
+.item .top{display:flex;justify-content:space-between;gap:6px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.chip{font-size:11px;border:1px solid var(--line);border-radius:10px;padding:0 7px;background:var(--panel)}
+.chip.dx{border-color:var(--hid-line);background:var(--hid-bg)}
+.state{font-size:11px;font-weight:600;border-radius:10px;padding:1px 8px;white-space:nowrap;background:var(--panel-2);border:1px solid var(--line)}
+.state.ready{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.state.running{background:var(--warn-bg);border-color:var(--warn-line)}
+.state.failed,.state.rerun{background:var(--danger-bg);border-color:var(--danger);color:var(--danger)}
+.banner{background:var(--brand);color:var(--brand-ink);border-radius:6px;padding:8px 12px;margin:-4px -4px 10px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.banner strong{font-size:15px}
+.badge{border:1px solid currentColor;border-radius:4px;padding:0 6px;font-size:12px}
+.badge-alert{background:var(--danger);border-color:var(--danger);color:#fff}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:8px;flex-wrap:wrap}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:6px 10px;color:var(--ink-2)}
+.tab.on{border-bottom-color:var(--accent);color:var(--ink);font-weight:600}
+#chart-search{margin-bottom:8px}
+.enc{border-left:3px solid var(--brand);background:var(--panel-2);border-radius:0 6px 6px 0;margin:0 0 8px;padding:6px 10px}
+.enc summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:2px 10px}
+.enc-date{font-weight:600}
+.enc-type{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--accent)}
+.enc-cc{flex-basis:100%}
+.sec h4{margin:10px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2)}
+.sec.hidden-sec{background:var(--hid-bg);border-left:3px solid var(--hid-line);padding:2px 8px 6px;border-radius:0 4px 4px 0}
+.hid-tag{font-size:11px;font-weight:700;color:var(--hid-line);margin-left:6px;text-transform:none;letter-spacing:0}
+.note-text{white-space:pre-wrap}
+.dated{border-bottom:1px solid var(--line);padding:6px 0}
+.group{font-size:13px;margin:12px 0 4px}
+.plain-list{padding-left:18px}
+.code{margin-left:8px;font-size:12px;color:var(--ink-2)}
+mark{background:var(--mark);color:inherit;border-radius:2px}
+h2.pane-title{font-size:15px;margin:0 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.card{border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:12px;background:var(--panel-2)}
+.card h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.field{display:flex;flex-direction:column;gap:2px;flex:1;min-width:140px}
+.field label{font-size:12px;color:var(--ink-2)}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 12px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.md{overflow-wrap:anywhere}
+.md p{margin:0 0 8px}.md ul,.md ol{margin:0 0 8px;padding-left:20px}.md h4,.md h5,.md h6{margin:10px 0 4px}
+.md table{border-collapse:collapse;margin:0 0 8px;font-size:13px}.md td,.md th{border:1px solid var(--line);padding:3px 6px;text-align:left}
+.md code{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:0 3px}
+.answer{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;max-height:50vh;overflow:auto}
+.notice{padding:6px 10px;border-radius:6px;border:1px solid var(--warn-line);background:var(--warn-bg);margin:6px 0}
+.notice.err{border-color:var(--danger);background:var(--danger-bg)}
+.notice.ok{border-color:var(--ok);background:var(--ok-bg)}
+.log{font:12px/1.5 ui-monospace,Consolas,monospace;max-height:200px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ideal-text{min-height:260px;font:13px/1.5 ui-monospace,Consolas,monospace}
+.empty{padding:24px 8px;text-align:center}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1>Pairwise Studio</h1>
+  <label title="Show assessment/plan sections and coded diagnoses. The model and the raters never see these."><input type="checkbox" id="reveal"> Show what's hidden from the model</label>
+  <span class="spacer"></span>
+  <span id="build-status" role="status"></span>
+  <button type="button" id="build">Build rating page</button>
+  <a href="/preview" target="_blank" rel="noopener">Preview rating page</a>
+</header>
+<main class="layout">
+  <section class="pane" aria-label="Patients and tasks">
+    <div class="seg" role="tablist">
+      <button type="button" id="side-patients" class="on">Patients</button>
+      <button type="button" id="side-tasks">Tasks</button>
+    </div>
+    <input type="search" id="side-search" placeholder="Search" aria-label="Search the list">
+    <p id="side-count" class="muted small"></p>
+    <div id="side-list"></div>
+  </section>
+  <section class="pane" aria-label="Patient chart">
+    <div id="chart-wrap"><p class="muted empty">Pick a patient to see the chart.</p></div>
+  </section>
+  <section class="pane" aria-label="Prompt and responses">
+    <div id="work"><p class="muted empty">Pick a patient to write a prompt, or open a task.</p></div>
+  </section>
+</main>
+<script>
+(function () {
+  "use strict";
+  const TABS = [["encounters", "Encounters"], ["problems", "Problems"], ["meds", "Medications"], ["results", "Results"]];
+  const SECTION_LABELS = { chief_complaint: "Chief complaint", hpi: "History of present illness", pmh: "Past medical history", psh: "Past surgical history", medications: "Medications", allergies: "Allergies", family_history: "Family history", social_history: "Social history", ros: "Review of systems", vitals: "Vitals", physical_exam: "Physical exam", labs: "Labs", imaging: "Imaging", pathology: "Pathology", other_studies: "Other studies", assessment: "Assessment", plan: "Plan" };
+  const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+  const STATE_CLASS = { ready: "ready", running: "running", "run failed": "failed", "needs re-run": "rerun" };
+
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k === "value") el.value = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : String(v));
+    }
+    for (const kid of kids.flat(Infinity)) {
+      if (kid == null || kid === false) continue;
+      el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  }
+  const present = (...xs) => xs.flat().filter((x) => x != null && x !== false);
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } },
+  };
+
+  // ---------- small, safe markdown (same subset as the rating page) ----------
+  function inline(text) {
+    const out = [];
+    const re = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g;
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.push(text.slice(last, m.index));
+      const t = m[0];
+      if (t.startsWith("**")) out.push(h("strong", {}, t.slice(2, -2)));
+      else if (t.startsWith("`")) out.push(h("code", {}, t.slice(1, -1)));
+      else out.push(h("em", {}, t.slice(1, -1)));
+      last = m.index + t.length;
+    }
+    if (last < text.length) out.push(text.slice(last));
+    return out;
+  }
+  function markdown(src) {
+    const root = document.createDocumentFragment();
+    const lines = String(src || "").replace(/\r\n?/g, "\n").split("\n");
+    let list = null, table = null, para = [], lastLi = null, sub = null;
+    const flush = () => { if (para.length) { root.append(h("p", {}, inline(para.join(" ")))); para = []; } };
+    for (const raw of lines) {
+      const line = raw.trimEnd();
+      let m;
+      if (!line.trim()) { flush(); table = null; continue; }
+      if (/^\s*\|/.test(line)) {
+        flush(); list = null;
+        if (/^\s*\|?\s*:?-{2,}/.test(line)) continue;
+        if (!table) { table = h("table"); root.append(table); }
+        const cells = line.trim().replace(/^\||\|$/g, "").split("|");
+        table.append(h("tr", {}, cells.map((c) => h(table.rows.length ? "td" : "th", {}, inline(c.trim())))));
+        continue;
+      }
+      table = null;
+      if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); list = null; root.append(h("hr")); continue; }
+      if ((m = line.match(/^(#{1,4})\s+(.*)$/))) { flush(); list = null; root.append(h("h" + (m[1].length + 3 > 6 ? 6 : m[1].length + 3), {}, inline(m[2]))); continue; }
+      if ((m = line.match(/^(\s*)[-*+]\s+(.*)$/))) {
+        flush();
+        if (m[1].length >= 2 && list && lastLi) {
+          if (!sub) { sub = h("ul"); lastLi.append(sub); }
+          sub.append(h("li", {}, inline(m[2])));
+          continue;
+        }
+        if (!list || list.tagName !== "UL") { list = h("ul"); root.append(list); }
+        lastLi = h("li", {}, inline(m[2])); sub = null; list.append(lastLi);
+        continue;
+      }
+      if ((m = line.match(/^\s*(\d+)[.)]\s+(.*)$/))) {
+        flush();
+        if (!list || list.tagName !== "OL") { list = h("ol", { start: Number(m[1]) !== 1 ? Number(m[1]) : null }); root.append(list); }
+        lastLi = h("li", {}, inline(m[2])); sub = null; list.append(lastLi);
+        continue;
+      }
+      list = null;
+      para.push(line.trim());
+    }
+    flush();
+    return root;
+  }
+  function highlighted(text, q) {
+    if (!q) return [text];
+    const out = [], lower = text.toLowerCase();
+    let i = 0, j;
+    while ((j = lower.indexOf(q, i)) !== -1) { out.push(text.slice(i, j), h("mark", {}, text.slice(j, j + q.length))); i = j + q.length; }
+    out.push(text.slice(i));
+    return out;
+  }
+
+  // ---------- API ----------
+  async function api(method, path, body) {
+    const opts = { method: method, headers: { "X-Pairwise-Studio": "1" } };
+    if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+    let res;
+    try { res = await fetch(path, opts); } catch (e) { throw new Error("The studio server isn't responding. Is `pairwise studio` still running?"); }
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok) throw new Error((data && data.error) || "HTTP " + res.status);
+    return data;
+  }
+
+  // ---------- state ----------
+  const S = {
+    side: store.get("studio.side") || "patients", queries: { patients: "", tasks: "" }, reveal: store.get("studio.reveal") === "1",
+    patients: [], tasks: [], pid: null, chart: null, chartErr: "", chartLoading: false,
+    chartTab: "encounters", chartQuery: "", taskId: null, detail: null, job: null, dirty: false, pollTimer: null,
+  };
+  const tasksFor = (pid) => S.tasks.filter((t) => t.patient_id === pid);
+  const patient = (pid) => S.patients.find((p) => p.id === pid);
+  function confirmDiscard() { return !S.dirty || window.confirm("Discard unsaved changes to your response?"); }
+
+  // ---------- side list ----------
+  function renderSide() {
+    document.getElementById("side-patients").className = S.side === "patients" ? "on" : "";
+    document.getElementById("side-tasks").className = S.side === "tasks" ? "on" : "";
+    const list = document.getElementById("side-list"), count = document.getElementById("side-count");
+    const q = S.queries[S.side].toLowerCase();
+    list.replaceChildren();
+    if (S.side === "patients") {
+      const hits = S.patients.filter((p) => !q || [String(p.id), p.sex, String(p.age), p.insurance, ...p.chronic, ...p.complaints, ...(S.reveal ? p.diagnoses || [] : [])].join(" \u0001 ").toLowerCase().includes(q));
+      const shown = hits.slice(0, 150);
+      count.textContent = S.patients.length ? hits.length + " of " + S.patients.length + " patients" + (hits.length > shown.length ? " (showing first " + shown.length + ")" : "") : "Loading patients…";
+      list.append(...shown.map((p) => {
+        const n = tasksFor(p.id).length;
+        return h("button", { type: "button", class: "item" + (p.id === S.pid ? " on" : ""), onclick: () => openPatient(p.id) },
+          h("div", { class: "top" }, h("span", {}, "#" + p.id + " · " + p.age + " " + p.sex), h("span", { class: "muted small" }, p.encounters + " visits" + (n ? " · " + n + " task" + (n > 1 ? "s" : "") : ""))),
+          h("div", { class: "small" }, h("span", { class: "muted" }, p.last_date + " "), p.last_cc),
+          h("div", { class: "chips" }, p.chronic.slice(0, 4).map((c) => h("span", { class: "chip" }, c)),
+            S.reveal ? (p.diagnoses || []).slice(0, 4).map((d) => h("span", { class: "chip dx", title: "Hidden from the model" }, d)) : null));
+      }));
+    } else {
+      const hits = S.tasks.filter((t) => !q || [t.id, t.prompt, String(t.patient_id), t.state.label].join(" ").toLowerCase().includes(q));
+      count.textContent = S.tasks.length ? hits.length + " of " + S.tasks.length + " tasks" : "No tasks yet. Pick a patient and write a prompt.";
+      list.append(...hits.map((t) => h("button", { type: "button", class: "item" + (t.id === S.taskId ? " on" : ""), onclick: () => openTask(t.id) },
+        h("div", { class: "top" }, h("span", {}, t.id), h("span", { class: "state " + (STATE_CLASS[t.state.label] || "") }, t.state.label)),
+        h("div", { class: "small muted" }, "Patient #" + t.patient_id + (t.file ? " · " + t.file : "")),
+        h("div", { class: "small" }, t.prompt.length > 140 ? t.prompt.slice(0, 140) + "…" : t.prompt))));
+    }
+  }
+
+  // ---------- chart ----------
+  const matches = (text) => !S.chartQuery || String(text || "").toLowerCase().includes(S.chartQuery);
+  const textBlock = (text) => h("div", { class: "note-text" }, highlighted(String(text || ""), S.chartQuery));
+  const hidTag = () => h("span", { class: "hid-tag" }, "Hidden from the model");
+  function chartEncounters(c) {
+    return (c.encounters || []).map((e) => {
+      const all = e.sections || [];
+      const hits = all.filter((s) => matches(s.section_text) || matches(SECTION_LABELS[s.section_type]));
+      if (S.chartQuery && !hits.length && !matches(e.chief_complaint)) return null;
+      return h("details", { class: "enc", open: !!S.chartQuery },
+        h("summary", {}, h("span", { class: "enc-date" }, e.date || ""), h("span", { class: "enc-type" }, String(e.type || "").toUpperCase()),
+          h("span", { class: "muted" }, [e.department, e.attending].filter(Boolean).join(" · ")), h("span", { class: "enc-cc" }, highlighted(e.chief_complaint || "", S.chartQuery))),
+        (S.chartQuery ? hits : all).map((s) => h("section", { class: "sec" + (s.hidden ? " hidden-sec" : "") }, h("h4", {}, SECTION_LABELS[s.section_type] || s.section_type, s.hidden ? hidTag() : null), textBlock(s.section_text))));
+    }).filter(Boolean);
+  }
+  function chartProblems(c) {
+    const items = (c.problems || []).filter((p) => matches(p.display_name) || matches(p.icd10_code));
+    if (!items.length) return [];
+    return [h("p", { class: "muted small" }, "The model sees the documented history (chronic conditions)." + (c.revealed ? " Coded diagnoses below are hidden from it." : "")),
+      h("ul", { class: "plain-list" }, items.map((p) => h("li", {}, highlighted(p.display_name || "", S.chartQuery), p.icd10_code ? h("span", { class: "code" }, p.icd10_code) : null, p.hidden ? hidTag() : null)))];
+  }
+  const datedList = (items) => items.filter((x) => matches(x.text)).map((x) => h("div", { class: "dated" }, h("div", { class: "enc-date" }, x.date || ""), textBlock(x.text)));
+  function chartResults(c) {
+    const r = c.results || {}, out = [];
+    for (const [k, label] of [["labs", "Labs"], ["imaging", "Imaging"], ["pathology", "Pathology"]]) {
+      const items = datedList(r[k] || []);
+      if (items.length) out.push(h("h3", { class: "group" }, label), ...items);
+    }
+    return out;
+  }
+  function renderChart() {
+    const wrap = document.getElementById("chart-wrap");
+    if (S.pid == null) { wrap.replaceChildren(h("p", { class: "muted empty" }, "Pick a patient to see the chart.")); return; }
+    const c = S.chart, d = (c && c.demographics) || {}, p = patient(S.pid) || {};
+    const allergies = c ? (c.allergies || []).join(", ") || "None recorded" : "";
+    const banner = h("div", { class: "banner" }, h("strong", {}, d.name || "Patient #" + S.pid),
+      h("span", {}, [d.age || p.age ? (d.age || p.age) + " y" : "", d.sex || p.sex || ""].filter(Boolean).join(" ")),
+      d.insurance ? h("span", {}, d.insurance) : null, h("span", {}, "ID " + S.pid),
+      c ? h("span", { class: "badge" + (/^(nkda|nka|none)b|bno known (drug )?allergiesb/i.test(allergies) ? "" : " badge-alert") }, "Allergies: " + allergies) : null);
+    if (S.chartLoading) { wrap.replaceChildren(banner, h("p", { class: "muted" }, "Loading the chart from the simulator… (the first time takes a few seconds)")); return; }
+    if (S.chartErr) { wrap.replaceChildren(banner, h("div", { class: "notice err" }, S.chartErr)); return; }
+    if (!c) { wrap.replaceChildren(banner); return; }
+    const tabs = h("div", { class: "tabs", role: "tablist" }, TABS.map(([k, label]) => h("button", { type: "button", role: "tab", "aria-selected": String(S.chartTab === k), class: "tab" + (S.chartTab === k ? " on" : ""), onclick: () => { S.chartTab = k; renderChart(); } }, label)));
+    const search = h("input", { type: "search", id: "chart-search", placeholder: "Search this chart", "aria-label": "Search this chart", value: S.chartQuery });
+    search.addEventListener("input", (e) => { S.chartQuery = e.target.value.trim().toLowerCase(); renderChartBody(); });
+    const body = h("div", { id: "chart-body" });
+    wrap.replaceChildren(...present(banner, c.revealed ? h("div", { class: "notice small" }, "Showing everything. Purple sections are hidden from the model and from raters.") : null, tabs, search, body));
+    renderChartBody();
+  }
+  function renderChartBody() {
+    const body = document.getElementById("chart-body");
+    if (!body || !S.chart) return;
+    const fill = { encounters: chartEncounters, problems: chartProblems, meds: (x) => datedList(x.medications || []), results: chartResults }[S.chartTab] || chartEncounters;
+    const nodes = fill(S.chart);
+    body.replaceChildren(...(nodes.length ? nodes : [h("p", { class: "muted" }, S.chartQuery ? "Nothing in this tab matches your search." : "Nothing recorded.")]));
+  }
+  let chartSeq = 0;
+  async function loadChart() {
+    if (S.pid == null) return;
+    const seq = ++chartSeq;
+    S.chartLoading = true; S.chartErr = ""; renderChart();
+    try {
+      const c = await api("GET", "/api/patients/" + S.pid + "/chart" + (S.reveal ? "?reveal=1" : ""));
+      if (seq !== chartSeq) return;
+      S.chart = c;
+    } catch (e) {
+      if (seq !== chartSeq) return;
+      S.chart = null; S.chartErr = "Couldn't load the chart: " + e.message;
+    }
+    S.chartLoading = false;
+    renderChart();
+  }
+
+  // ---------- navigation ----------
+  function openPatient(pid) {
+    if (!confirmDiscard()) return;
+    stopPolling();
+    const changed = pid !== S.pid;
+    S.pid = pid; S.taskId = null; S.detail = null; S.job = null; S.dirty = false;
+    if (changed) { S.chart = null; S.chartQuery = ""; loadChart(); }
+    renderSide(); renderWork();
+  }
+  let openSeq = 0;
+  async function openTask(id) {
+    if (id === S.taskId && S.detail) return;
+    if (!confirmDiscard()) return;
+    stopPolling();
+    const seq = ++openSeq;
+    S.taskId = id; S.dirty = false; S.job = null;
+    let detail;
+    try { detail = await api("GET", "/api/tasks/" + encodeURIComponent(id)); }
+    catch (e) { if (seq === openSeq) { S.detail = null; renderWork(e.message); } return; }
+    if (seq !== openSeq) return;
+    S.detail = detail;
+    if (detail.task.patient_id !== S.pid) { S.pid = detail.task.patient_id; S.chart = null; S.chartQuery = ""; loadChart(); }
+    renderSide(); renderWork();
+    if (detail.state.running) startPolling();
+  }
+  async function refreshTasks() {
+    try { S.tasks = await api("GET", "/api/tasks"); } catch (e) { setBuild(e.message, true); }
+    renderSide();
+  }
+
+  // ---------- work pane ----------
+  function effortSelect(value) {
+    return h("select", { name: "effort", "aria-label": "Effort" }, h("option", { value: "" }, "default (high)"), EFFORTS.map((e) => h("option", { value: e, selected: e === value }, e)));
+  }
+  // Re-render the work pane without losing text typed into "Your response" but not yet saved.
+  function rerenderKeepingDraft() {
+    const ta = document.getElementById("ideal-text");
+    const keep = S.dirty && ta ? ta.value : null;
+    renderWork();
+    const fresh = document.getElementById("ideal-text");
+    if (keep !== null && fresh) { fresh.value = keep; fresh.dispatchEvent(new Event("input")); }
+  }
+  function renderWork(errorText) {
+    const work = document.getElementById("work");
+    if (S.pid == null && !S.taskId) { work.replaceChildren(h("p", { class: "muted empty" }, "Pick a patient to write a prompt, or open a task.")); return; }
+    if (errorText) { work.replaceChildren(h("div", { class: "notice err" }, errorText)); return; }
+    if (!S.detail) { work.replaceChildren(...present(newTaskView())); return; }
+    work.replaceChildren(...present(taskView(S.detail)));
+  }
+
+  function newTaskView() {
+    const prompt = h("textarea", { rows: "5", placeholder: "Ask the way a clinician would ask a colleague, e.g. \"She's back in the ED with RUQ pain. What in her history matters for the workup?\"", "aria-label": "Prompt" });
+    const id = h("input", { type: "text", placeholder: "filled in from the prompt", "aria-label": "Task id" });
+    let idTouched = false, timer = null;
+    id.addEventListener("input", () => { idTouched = true; });
+    prompt.addEventListener("input", () => {
+      if (idTouched) return;
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        if (!prompt.value.trim()) { id.value = ""; return; }
+        try { id.value = (await api("GET", "/api/suggest-id?patient_id=" + S.pid + "&prompt=" + encodeURIComponent(prompt.value))).id; } catch (e) { /* leave it blank; the server will pick one */ }
+      }, 300);
+    });
+    const effort = effortSelect("");
+    const model = h("input", { type: "text", placeholder: "default (claude-opus-5-5)", "aria-label": "Model" });
+    const msg = h("div");
+    async function save(run) {
+      msg.replaceChildren();
+      let d;
+      try { d = await api("POST", "/api/tasks", { create: true, id: id.value.trim(), patient_id: S.pid, prompt: prompt.value, effort: effort.value, model: model.value }); }
+      catch (e) { msg.replaceChildren(h("div", { class: "notice err" }, e.message)); return; }
+      S.taskId = d.task.id; S.detail = d;
+      await refreshTasks();
+      renderWork();
+      if (run) startRun(false);
+    }
+    const existing = tasksFor(S.pid);
+    return [
+      h("h2", { class: "pane-title" }, "New prompt for patient #" + S.pid),
+      h("div", { class: "card" }, prompt,
+        h("div", { class: "row" }, h("div", { class: "field" }, h("label", {}, "Task id"), id), h("div", { class: "field" }, h("label", {}, "Effort"), effort), h("div", { class: "field" }, h("label", {}, "Model"), model)),
+        h("div", { class: "row" }, h("button", { type: "button", class: "btn primary", onclick: () => save(true) }, "Save & run"), h("button", { type: "button", class: "btn", onclick: () => save(false) }, "Save only"),
+          h("span", { class: "muted small" }, "Saved to tasks/studio.yaml. A run costs API credits and takes a minute or two.")),
+        msg),
+      existing.length ? h("div", { class: "card" }, h("h3", {}, "Tasks for this patient"),
+        existing.map((t) => h("button", { type: "button", class: "item", onclick: () => openTask(t.id) }, h("div", { class: "top" }, h("span", {}, t.id), h("span", { class: "state " + (STATE_CLASS[t.state.label] || "") }, t.state.label)), h("div", { class: "small" }, t.prompt)))) : null,
+    ];
+  }
+
+  function taskView(d) {
+    const t = d.task, st = d.state, run = d.run;
+    const out = [h("h2", { class: "pane-title" }, t.id, h("span", { class: "state " + (STATE_CLASS[st.label] || "") }, st.label), h("button", { type: "button", class: "btn small", onclick: () => openPatient(t.patient_id) }, "+ New prompt for this patient"))];
+    // prompt
+    const promptCard = h("div", { class: "card" }, h("h3", {}, "Prompt", h("span", { class: "muted small" }, "patient #" + t.patient_id + " · " + (d.file || "")))) ;
+    if (d.editable) {
+      const prompt = h("textarea", { rows: "4", "aria-label": "Prompt", value: t.prompt });
+      const effort = effortSelect(t.effort || "");
+      const model = h("input", { type: "text", placeholder: "default (claude-opus-5-5)", "aria-label": "Model", value: t.model || "" });
+      const msg = h("div");
+      const save = async () => {
+        msg.replaceChildren();
+        try { S.detail = await api("POST", "/api/tasks", { id: t.id, patient_id: t.patient_id, prompt: prompt.value, effort: effort.value, model: model.value }); }
+        catch (e) { msg.replaceChildren(h("div", { class: "notice err" }, e.message)); return; }
+        await refreshTasks(); rerenderKeepingDraft();
+      };
+      promptCard.append(prompt, h("div", { class: "row" }, h("div", { class: "field" }, h("label", {}, "Effort"), effort), h("div", { class: "field" }, h("label", {}, "Model"), model),
+        h("button", { type: "button", class: "btn", disabled: st.running, onclick: save }, "Save prompt")), msg);
+    } else {
+      promptCard.append(h("p", { class: "note-text", style: "margin:0" }, t.prompt), h("p", { class: "muted small" }, "Defined in " + d.file + ". Edit it in that file."));
+    }
+    if (st.mismatch) promptCard.append(h("div", { class: "notice" }, "The prompt or patient changed since the last run, so the answer below is out of date. Re-run to update it."));
+    out.push(promptCard);
+    // model answer
+    const runCard = h("div", { class: "card" });
+    const runBtn = h("button", { type: "button", class: "btn primary", disabled: st.running, onclick: () => startRun(!!run) }, st.running ? "Running…" : run ? "Re-run" : "Run");
+    runCard.append(h("h3", {}, "Model answer", runBtn));
+    if (st.running || (S.job && S.job.status === "running")) runCard.append(h("div", { id: "run-progress" }, progressView()));
+    else if (S.job && S.job.status === "failed") runCard.append(h("div", { class: "notice err" }, "The run failed: " + S.job.error));
+    else if (d.error && (!run || d.error.newer)) runCard.append(h("div", { class: "notice err" }, (run ? "The last re-run failed, so the answer below is from the run before it: " : "The last run failed: ") + d.error.message));
+    if (run) {
+      const s = run.settings || {}, u = run.usage || {};
+      const flags = [run.fallback_used ? "a fallback model answered" : "", run.truncated ? "answer cut off at the token limit" : "", run.budget_exhausted ? "hit the chart lookup limit" : ""].filter(Boolean);
+      runCard.append(...present(
+        h("p", { class: "muted small" }, [(run.served_by || []).join(", ") || s.model, "effort " + s.effort, run.tool_calls.length + " chart lookups", (u.input_tokens || 0).toLocaleString() + " in / " + (u.output_tokens || 0).toLocaleString() + " out tokens", run.finished_at ? "finished " + run.finished_at.replace("T", " ").replace("+00:00", " UTC") : ""].filter(Boolean).join(" · ")),
+        flags.length ? h("div", { class: "notice" }, "Note: " + flags.join("; ") + ".") : null,
+        h("div", { class: "answer md" }, markdown(run.final_text)),
+        h("details", { class: "small", style: "margin-top:8px" }, h("summary", {}, "Chart lookups the model made (" + run.tool_calls.length + ")"),
+          h("div", { class: "log" }, run.tool_calls.map((c, i) => h("div", { title: JSON.stringify(c.input) }, (i + 1) + ". " + c.name + " " + JSON.stringify(c.input) + (c.is_error ? "  [error]" : "")))))));
+    } else if (!st.running) {
+      runCard.append(h("p", { class: "muted" }, "Not run yet. Run sends the prompt to the model, which reads this chart through the EHR tools."));
+    }
+    out.push(runCard);
+    // your response
+    out.push(idealView(d));
+    const warn = (d.warnings || []);
+    if (warn.length) out.push(h("div", { class: "notice" }, h("strong", {}, "Could reveal which answer is which: "), h("ul", { class: "plain-list" }, warn.map((w) => h("li", {}, w.replace(/^[^:]+: /, ""))))));
+    return out;
+  }
+
+  function idealView(d) {
+    const card = h("div", { class: "card" });
+    const ta = h("textarea", { id: "ideal-text", "aria-label": "Your response (Markdown)", placeholder: "Write the response you consider ideal, in Markdown. Raters see it next to the model's answer without knowing which is which." });
+    ta.value = d.ideal || "";
+    const preview = h("div", { class: "answer md", hidden: true });
+    const status = h("span", { class: "small muted", role: "status" }, d.state.has_ideal ? "Saved." : "");
+    const saveBtn = h("button", { type: "button", class: "btn primary", disabled: true }, "Save response");
+    const toggle = h("button", { type: "button", class: "btn" }, "Preview");
+    const setDirty = (v) => { S.dirty = v; saveBtn.disabled = !v; if (v) status.textContent = "Unsaved changes."; };
+    ta.addEventListener("input", () => setDirty(true));
+    toggle.addEventListener("click", () => {
+      const showing = !preview.hidden;
+      preview.hidden = showing; ta.hidden = !showing; toggle.textContent = showing ? "Preview" : "Edit";
+      if (!showing) preview.replaceChildren(markdown(ta.value));
+    });
+    const startFrom = h("button", { type: "button", class: "btn", disabled: !d.run, onclick: () => {
+      if (ta.value.trim() && !window.confirm("Replace what you've written with the model's answer?")) return;
+      ta.value = d.run.final_text; setDirty(true); ta.hidden = false; preview.hidden = true; toggle.textContent = "Preview"; ta.focus();
+    } }, "Start from model answer");
+    saveBtn.addEventListener("click", async () => {
+      saveBtn.disabled = true; status.textContent = "Saving…";
+      try {
+        const nd = await api("PUT", "/api/tasks/" + encodeURIComponent(d.task.id) + "/ideal", { text: ta.value });
+        S.dirty = false; S.detail = nd;
+        await refreshTasks(); renderWork();
+      } catch (e) { saveBtn.disabled = false; status.textContent = "Couldn't save: " + e.message; }
+    });
+    card.append(h("h3", {}, "Your response"), h("div", { class: "row", style: "margin:0 0 6px" }, startFrom, toggle), ta, preview, h("div", { class: "row" }, saveBtn, status));
+    return card;
+  }
+
+  // ---------- runs ----------
+  function progressView() {
+    const ev = (S.job && S.job.events) || [];
+    const tools = ev.filter((e) => e.kind === "tool");
+    return h("div", {}, h("p", { class: "small" }, "Running… " + tools.length + " chart lookup" + (tools.length === 1 ? "" : "s") + " so far. This usually takes a minute or two."),
+      tools.length ? h("div", { class: "log", id: "run-log" }, tools.map((e) => h("div", {}, e.n + ". " + e.name + " " + JSON.stringify(e.input) + (e.is_error ? "  [error]" : "")))) : null);
+  }
+  async function startRun(force) {
+    const id = S.taskId;
+    if (!id) return;
+    if (force && !window.confirm("Re-run replaces the current model answer (your response is kept). Continue?")) return;
+    try { S.job = await api("POST", "/api/tasks/" + encodeURIComponent(id) + "/run", { force: force }); }
+    catch (e) { S.job = { status: "failed", error: e.message }; rerenderKeepingDraft(); return; }
+    if (S.detail) S.detail.state = Object.assign({}, S.detail.state, { running: true, label: "running" });
+    rerenderKeepingDraft(); refreshTasks(); startPolling();
+  }
+  function stopPolling() { if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; } }
+  function startPolling() {
+    stopPolling();
+    const id = S.taskId;
+    S.pollTimer = setInterval(async () => {
+      if (S.taskId !== id) { stopPolling(); return; }
+      let job;
+      try { job = await api("GET", "/api/tasks/" + encodeURIComponent(id) + "/job"); } catch (e) { return; }
+      if (S.taskId !== id) return;
+      S.job = job;
+      if (job.status === "running") {
+        const box = document.getElementById("run-progress");
+        if (!box) return;
+        const old = document.getElementById("run-log");
+        const keepBottom = !old || old.scrollTop + old.clientHeight >= old.scrollHeight - 4;
+        box.replaceChildren(progressView());
+        const log = document.getElementById("run-log");
+        if (log && keepBottom) log.scrollTop = log.scrollHeight;
+        return;
+      }
+      stopPolling();
+      let fresh = null;
+      try { fresh = await api("GET", "/api/tasks/" + encodeURIComponent(id)); } catch (e) { /* keep the old view */ }
+      if (S.taskId !== id) return;
+      if (fresh) S.detail = fresh;
+      await refreshTasks();
+      rerenderKeepingDraft();
+    }, 1500);
+  }
+
+  // ---------- build ----------
+  function setBuild(text, isErr) { const el = document.getElementById("build-status"); el.textContent = text; el.style.fontWeight = isErr ? "700" : ""; }
+  document.getElementById("build").addEventListener("click", async () => {
+    const btn = document.getElementById("build");
+    btn.disabled = true; setBuild("Building…");
+    try {
+      const r = await api("POST", "/api/build", {});
+      const parts = [r.built.length ? "Built " + r.built.length + " task(s)." : "Nothing is ready yet, so no page was built.", r.skipped.length ? r.skipped.length + " not ready." : "", r.warnings.length ? r.warnings.length + " warning(s), see the task pages." : ""];
+      setBuild(parts.filter(Boolean).join(" "));
+    } catch (e) { setBuild("Build failed: " + e.message, true); }
+    btn.disabled = false;
+  });
+
+  // ---------- wiring ----------
+  const reveal = document.getElementById("reveal");
+  reveal.checked = S.reveal;
+  reveal.addEventListener("change", async () => {
+    S.reveal = reveal.checked; store.set("studio.reveal", S.reveal ? "1" : "0");
+    try { S.patients = await api("GET", "/api/patients" + (S.reveal ? "?reveal=1" : "")); } catch (e) { /* keep the list */ }
+    renderSide(); loadChart();
+  });
+  const setSide = (s) => { S.side = s; store.set("studio.side", s); document.getElementById("side-search").value = S.queries[s]; renderSide(); };
+  document.getElementById("side-patients").addEventListener("click", () => setSide("patients"));
+  document.getElementById("side-tasks").addEventListener("click", () => setSide("tasks"));
+  document.getElementById("side-search").addEventListener("input", (e) => { S.queries[S.side] = e.target.value.trim(); renderSide(); });
+  window.addEventListener("beforeunload", (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+  (async function init() {
+    renderSide();
+    try { S.patients = await api("GET", "/api/patients" + (S.reveal ? "?reveal=1" : "")); }
+    catch (e) { document.getElementById("side-count").textContent = "Couldn't load patients: " + e.message; }
+    await refreshTasks();
+  })();
+})();
+</script>
+</body>
+</html>

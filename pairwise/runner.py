@@ -129,7 +129,10 @@ def _fallback_ran(resp) -> bool:
     return any(getattr(e, "type", None) == "fallback_message" for e in iterations)
 
 
-def run_task(task: Task, *, ehr, client, chart_problems: list[dict], settings: RunSettings) -> dict:
+def run_task(task: Task, *, ehr, client, chart_problems: list[dict], settings: RunSettings,
+             on_progress: Callable[[dict], None] | None = None) -> dict:
+    """on_progress, if given, is called with small dicts as the run advances (for live displays)."""
+    notify = on_progress or (lambda event: None)
     tools = to_anthropic_tools(ehr.tool_definitions())
     messages: list[dict] = [{"role": "user", "content": f"Patient ID: {task.patient_id}\n\n{task.prompt}"}]
     record: dict = {"schema": 1, "task": task.to_dict(), "settings": asdict(settings), "started_at": _now(),
@@ -148,6 +151,7 @@ def run_task(task: Task, *, ehr, client, chart_problems: list[dict], settings: R
         fallback_used = fallback_used or _fallback_ran(resp)
         turn = {"stop_reason": resp.stop_reason, "content": [_dump(b) for b in resp.content], "tool_calls": []}
         record["turns"].append(turn)
+        notify({"kind": "turn", "n": len(record["turns"]), "stop_reason": resp.stop_reason})
         messages.append({"role": "assistant", "content": resp.content})
         if resp.stop_reason == "pause_turn":
             continue
@@ -166,6 +170,7 @@ def run_task(task: Task, *, ehr, client, chart_problems: list[dict], settings: R
                 out, is_error = execute_tool(ehr, b.name, args, chart_problems, task.mask)
             turn["tool_calls"].append({"id": b.id, "name": b.name, "input": args, "result": out,
                                        "is_error": is_error, "ms": round((time.perf_counter() - t0) * 1000)})
+            notify({"kind": "tool", "n": calls_used, "name": b.name, "input": args, "is_error": is_error})
             result = {"type": "tool_result", "tool_use_id": b.id, "content": render_result(out)}
             if is_error:
                 result["is_error"] = True
@@ -187,7 +192,8 @@ def run_task(task: Task, *, ehr, client, chart_problems: list[dict], settings: R
 
 
 def run_tasks(tasks: list[Task], *, runs_dir: Path, ehr, client, db_path: Path, overrides: dict | None = None,
-              force: bool = False, log: Callable[[str], None] = print) -> dict:
+              force: bool = False, log: Callable[[str], None] = print,
+              on_progress: Callable[[dict], None] | None = None) -> dict:
     summary: dict[str, list[str]] = {"ran": [], "skipped": [], "failed": []}
     for task in tasks:
         task_dir = Path(runs_dir) / task.id
@@ -200,7 +206,8 @@ def run_tasks(tasks: list[Task], *, runs_dir: Path, ehr, client, db_path: Path, 
         log(f"run     {task.id} ({settings.model}, effort {settings.effort})")
         try:
             chart_problems = load_chart_problems(db_path, task.patient_id)
-            record = run_task(task, ehr=ehr, client=client, chart_problems=chart_problems, settings=settings)
+            record = run_task(task, ehr=ehr, client=client, chart_problems=chart_problems, settings=settings,
+                              on_progress=on_progress)
         except EHRUnavailable:
             raise
         except TypeError as e:

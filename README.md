@@ -14,6 +14,24 @@ In PowerShell, set the key with `$env:ANTHROPIC_API_KEY="..."` instead of `expor
 
 Or put it in a `.env` file at the project root (git-ignored), one `NAME=value` per line, e.g. `ANTHROPIC_API_KEY=sk-ant-...`. The CLI loads it on start; a variable already set in your shell wins.
 
+## Studio: the easy way to author tasks
+
+```
+.venv/Scripts/python -m pairwise studio
+```
+
+This opens http://127.0.0.1:8765 in your browser. The simulator must be running. Ctrl+C stops it.
+
+- **Patients** (left): all 1,268 patients with age, sex, chronic history and the latest chief complaint. Search covers complaints and history.
+- **Chart** (middle): encounters with full notes, problems, medications and results, exactly as the model and the raters see them.
+  - Tick **Show what's hidden from the model** to also see the assessment/plan sections and coded diagnoses, shaded purple. Only you see these; runs and the rating page are always masked.
+- **Prompt** (right): write a prompt for the open patient, then **Save & run**. The task goes into `tasks/studio.yaml` and the model's chart lookups appear live.
+- **Your response:** **Start from model answer** copies the model's text into the editor. Edit it, use Preview to check the formatting, then **Save response** to write `ideal.md`. The page warns about wording that could reveal which answer is the model's.
+- **Tasks** tab: every task and its state (not run, needs your response, ready, needs re-run). Tasks from other YAML files can be run, but their prompts are edited in their own file.
+- **Build rating page** runs `pairwise build`; **Preview rating page** opens the result.
+
+The studio listens only on this computer and refuses requests from other websites. The command-line steps below do the same things.
+
 ## Workflow
 
 1. **Write tasks** in `tasks/*.yaml` (see `tasks/example.yaml`).

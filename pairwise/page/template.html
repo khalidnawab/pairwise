@@ -220,7 +220,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8
       h("span", {}, [d.age ? d.age + " y" : "", d.sex || ""].filter(Boolean).join(" ")),
       d.insurance ? h("span", {}, d.insurance) : null,
       h("span", {}, "MRN " + t.patient_id),
-      h("span", { class: "badge" + (/^(nkda|none)/i.test(allergies) ? "" : " badge-alert") }, "Allergies: " + allergies));
+      h("span", { class: "badge" + (/^(nkda|nka|none)b|bno known (drug )?allergiesb/i.test(allergies) ? "" : " badge-alert") }, "Allergies: " + allergies));
   }
   const isRated = (t) => { const r = state.mine[t.id]; return !!r && r.version === t.version; };
   function renderQueue() {

@@ -139,6 +139,20 @@ It writes `results.jsonl` (full records: each row plus a `rating` field holding 
 - The dimension scores mapped to `model_*` and `human_*`, the flags and notes, and the comments mapped to model or human.
 - The raw per-response data, filled on every row including `unknown` and `invalid` ones: `r1_*` and `r2_*` scores, `r1_danger`, `r1_danger_note`, `r2_danger`, `r2_danger_note`, `comment_r1`, `comment_r2`.
 
+### 9. Studio (`pairwise/studio.py`, `pairwise/page/studio.html`, CLI `pairwise studio`)
+
+Added 2026-12-05: a local authoring app for the owner, so prompts can be written while looking at the chart.
+
+- **Server:** a stdlib threaded HTTP server bound to 127.0.0.1 (default port 8765) with a small JSON API. No new dependencies.
+  - It rejects requests whose Host isn't its own (against DNS rebinding).
+  - Writes need an `X-Pairwise-Studio` header and a same-origin `Origin`, so other websites can't start paid runs or write files.
+- **Patients:** read from `benchmark_v1.3.db`: age, sex, insurance, visit count, chronic conditions (as the model sees them) and chief complaints. Benchmark diagnoses are sent only in reveal mode.
+- **Chart:** the same masked chart the build uses, from the same cache. Reveal mode also loads the unmasked chart and flags assessment/plan sections and coded diagnoses as hidden. Reveal is display-only: runs always use the task's `mask` setting, and the build always uses the masked cache.
+- **Tasks:** created and edited only in `tasks/studio.yaml`, and validated together with every other task file before the change is kept. Tasks from other files are read-only in the studio but can be run.
+- **Runs:** start in a background thread through `runner.run_tasks`, which now takes an `on_progress` callback. The page polls for live tool calls. Replacing an existing run needs explicit confirmation.
+- **Owner's response:** edited in the page and saved as `runs/<id>/ideal.md`, with LF line endings. The page shows the build's self-identification warnings.
+- **Build:** a button runs `build_site`, and `/preview` serves `site/index.html`.
+
 ## Blinding requirements
 
 - The published page holds no key data, slot labels, model names or traces.
@@ -154,7 +168,6 @@ It writes `results.jsonl` (full records: each row plus a `rating` field holding 
 
 ## Out of scope
 
-- A page for writing the owner's responses
 - Showing the trace to raters
 - Several models per task
 - Agreement statistics between raters
