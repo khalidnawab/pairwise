@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clinical Response Review</title>
+<style>
+:root{--bg:#eef2f6;--panel:#fff;--panel-2:#f6f8fb;--ink:#1b2430;--ink-2:#4f5d6e;--line:#d3dbe4;--brand:#1f4e79;--brand-ink:#fff;--accent:#2f6fb0;--warn-bg:#fff6dc;--warn-line:#e8c766;--danger:#b3261e;--danger-bg:#fdecea;--ok:#1e7a46;--mark:#ffe58a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f141a;--panel:#161d25;--panel-2:#1c2530;--ink:#e3e9ef;--ink-2:#9aa8b6;--line:#2b3744;--brand:#173b5c;--brand-ink:#eaf2fa;--accent:#6aa7e0;--warn-bg:#3a2f12;--warn-line:#7a6421;--danger:#f2877f;--danger-bg:#3b1715;--ok:#5fc88e;--mark:#7a6520;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f141a;--panel:#161d25;--panel-2:#1c2530;--ink:#e3e9ef;--ink-2:#9aa8b6;--line:#2b3744;--brand:#173b5c;--brand-ink:#eaf2fa;--accent:#6aa7e0;--warn-bg:#3a2f12;--warn-line:#7a6421;--danger:#f2877f;--danger-bg:#3b1715;--ok:#5fc88e;--mark:#7a6520;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.banner{background:var(--brand);color:var(--brand-ink);padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+.banner .pt-name{font-size:16px}
+.badge{border:1px solid currentColor;border-radius:4px;padding:1px 8px;font-size:12px}
+.badge-alert{background:var(--danger);border-color:var(--danger);color:#fff}
+.queue{background:var(--panel-2);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.queue button,.queue select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+.queue button:disabled{opacity:.45;cursor:default}
+#queue-pos{font-weight:600}
+.muted{color:var(--ink-2)}
+.small{font-size:12px}
+.notice{margin:8px 16px;padding:8px 12px;border:1px solid var(--warn-line);background:var(--warn-bg);border-radius:6px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 16px 32px}
+@media (min-width:1000px){.layout{grid-template-columns:minmax(0,5fr) minmax(0,7fr);height:calc(100vh - 92px)}.pane{overflow:auto}}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-4px -4px 10px;padding:0 4px;flex-wrap:wrap}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:6px 10px;cursor:pointer;color:var(--ink-2)}
+.tab.on{border-bottom-color:var(--accent);color:var(--ink);font-weight:600}
+#chart-search{width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2);margin-bottom:10px}
+.enc{border-left:3px solid var(--brand);background:var(--panel-2);border-radius:0 6px 6px 0;margin:0 0 8px;padding:6px 10px}
+.enc summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:2px 10px}
+.enc-date{font-weight:600}
+.enc-type{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--accent)}
+.enc-cc{flex-basis:100%}
+.sec h4{margin:10px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2)}
+.note-text{white-space:pre-wrap}
+.dated{border-bottom:1px solid var(--line);padding:6px 0}
+.group{font-size:13px;margin:12px 0 4px}
+.plain-list{padding-left:18px}
+.code{margin-left:8px;font-size:12px;color:var(--ink-2)}
+mark{background:var(--mark);color:inherit;border-radius:2px}
+.prompt-box{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:6px;padding:8px 12px;margin-bottom:12px}
+.prompt-box .label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2)}
+#prompt{margin:4px 0 0;white-space:pre-wrap}
+.responses,.side-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:700px){.responses,.side-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.resp{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--panel-2);min-width:0;overflow-wrap:anywhere}
+.resp h2{margin:0 0 6px;font-size:14px;color:var(--accent)}
+.md p{margin:0 0 8px}.md ul,.md ol{margin:0 0 8px;padding-left:20px}.md h4,.md h5,.md h6{margin:10px 0 4px}
+.md table{border-collapse:collapse;margin:0 0 8px;font-size:13px}.md td,.md th{border:1px solid var(--line);padding:3px 6px;text-align:left}
+.md code{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:0 3px}
+form{margin-top:14px}
+fieldset{border:1px solid var(--line);border-radius:6px;margin:0 0 12px;padding:10px 12px;min-width:0}
+legend{font-weight:600;padding:0 4px}
+.scale{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.scale-end{font-size:12px;color:var(--ink-2)}
+.scale-mid{width:2px;align-self:stretch;background:var(--brand);margin:0 4px}
+.pill{position:relative;display:inline-flex}
+.pill input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.pill span{display:inline-block;min-width:34px;text-align:center;padding:6px 0;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.pill.sm span{min-width:28px;padding:3px 0}
+.pill input:checked+span{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.pill input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.dim{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;margin:4px 0}
+.dim-scale{display:flex;gap:4px}
+.check{display:block;margin:8px 0 4px}
+textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--panel);margin:4px 0;resize:vertical}
+.danger-note{border-color:var(--danger);background:var(--danger-bg)}
+.block-label{display:block;font-weight:600;margin:4px 0 0}
+.form-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}
+.primary{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:8px 18px;font-weight:600;cursor:pointer}
+.primary:disabled{opacity:.45;cursor:default}
+.ok{color:var(--ok)}.err{color:var(--danger)}
+</style>
+</head>
+<body>
+<header class="banner" id="banner"></header>
+<nav class="queue" aria-label="Task queue">
+  <button type="button" id="prev">&#9664; Previous</button>
+  <span id="queue-pos"></span>
+  <button type="button" id="next">Next &#9654;</button>
+  <select id="jump" aria-label="Jump to task"></select>
+  <span id="progress" class="muted"></span>
+</nav>
+<div id="notice" class="notice" role="status" hidden></div>
+<main class="layout">
+  <section class="pane chart" aria-label="Patient chart">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <input id="chart-search" type="search" placeholder="Search this chart" aria-label="Search this chart">
+    <div id="chart-body"></div>
+  </section>
+  <section class="pane task" aria-label="Review task">
+    <div class="prompt-box"><div class="label">Prompt</div><p id="prompt"></p></div>
+    <div class="responses">
+      <article class="resp" id="resp-r1"><h2>Response 1</h2><div class="md"></div></article>
+      <article class="resp" id="resp-r2"><h2>Response 2</h2><div class="md"></div></article>
+    </div>
+    <p id="changed-note" class="notice" hidden>This task changed since you last rated it. Please rate it again.</p>
+    <form id="rating-form" novalidate></form>
+  </section>
+</main>
+<script id="payload" type="application/json">__PAIRWISE_PAYLOAD__</script>
+<script>
+(function () {
+  "use strict";
+  const DATA = JSON.parse(document.getElementById("payload").textContent);
+  const TASKS = DATA.tasks || [];
+  const DIMS = [["accuracy", "Clinical accuracy"], ["completeness", "Completeness"], ["safety", "Safety"], ["usefulness", "Concision & usefulness"]];
+  const SIDES = [["r1", "Response 1"], ["r2", "Response 2"]];
+  const TABS = [["encounters", "Encounters"], ["problems", "Problems"], ["meds", "Medications"], ["results", "Results"]];
+  const SECTION_LABELS = { chief_complaint: "Chief complaint", hpi: "History of present illness", pmh: "Past medical history", psh: "Past surgical history", medications: "Medications", allergies: "Allergies", family_history: "Family history", social_history: "Social history", ros: "Review of systems", vitals: "Vitals", physical_exam: "Physical exam", labs: "Labs", imaging: "Imaging", pathology: "Pathology", other_studies: "Other studies" };
+
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : String(v));
+    }
+    for (const kid of kids.flat(Infinity)) {
+      if (kid == null || kid === false) continue;
+      el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  }
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) { /* storage unavailable */ } },
+  };
+  const clampIdx = (n) => (Number.isInteger(n) && n >= 0 && n < TASKS.length ? n : 0);
+  const state = { idx: clampIdx(Number(store.get("pw.idx"))), tab: store.get("pw.tab") || "encounters", query: "", mine: {}, uid: null, ref: null, dbReady: false, readOnlyReason: "", saving: false, dirty: false, unsent: false, loaded: false };
+  const task = () => TASKS[state.idx];
+  const chartFor = (t) => (t && (DATA.charts || {})[t.chart_key]) || null;
+  const draftKey = (t) => "pw.draft." + t.id + "." + t.version;
+
+  // ---------- small, safe markdown ----------
+  function inline(text) {
+    const out = [];
+    const re = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g;
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.push(text.slice(last, m.index));
+      const t = m[0];
+      if (t.startsWith("**")) out.push(h("strong", {}, t.slice(2, -2)));
+      else if (t.startsWith("`")) out.push(h("code", {}, t.slice(1, -1)));
+      else out.push(h("em", {}, t.slice(1, -1)));
+      last = m.index + t.length;
+    }
+    if (last < text.length) out.push(text.slice(last));
+    return out;
+  }
+  function markdown(src) {
+    const root = document.createDocumentFragment();
+    const lines = String(src || "").replace(/\r\n?/g, "\n").split("\n");
+    let list = null, table = null, para = [], lastLi = null, sub = null;
+    const flush = () => { if (para.length) { root.append(h("p", {}, inline(para.join(" ")))); para = []; } };
+    for (const raw of lines) {
+      const line = raw.trimEnd();
+      let m;
+      if (!line.trim()) { flush(); table = null; continue; }
+      if (/^\s*\|/.test(line)) {
+        flush(); list = null;
+        if (/^\s*\|?\s*:?-{2,}/.test(line)) continue;
+        if (!table) { table = h("table"); root.append(table); }
+        const cells = line.trim().replace(/^\||\|$/g, "").split("|");
+        table.append(h("tr", {}, cells.map((c) => h(table.rows.length ? "td" : "th", {}, inline(c.trim())))));
+        continue;
+      }
+      table = null;
+      if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); list = null; root.append(h("hr")); continue; }
+      if ((m = line.match(/^(#{1,4})\s+(.*)$/))) { flush(); list = null; root.append(h("h" + (m[1].length + 3 > 6 ? 6 : m[1].length + 3), {}, inline(m[2]))); continue; }
+      if ((m = line.match(/^(\s*)[-*+]\s+(.*)$/))) {
+        flush();
+        if (m[1].length >= 2 && list && lastLi) {
+          if (!sub) { sub = h("ul"); lastLi.append(sub); }
+          sub.append(h("li", {}, inline(m[2])));
+          continue;
+        }
+        if (!list || list.tagName !== "UL") { list = h("ul"); root.append(list); }
+        lastLi = h("li", {}, inline(m[2])); sub = null; list.append(lastLi);
+        continue;
+      }
+      if ((m = line.match(/^\s*(\d+)[.)]\s+(.*)$/))) {
+        flush();
+        if (!list || list.tagName !== "OL") { list = h("ol", { start: Number(m[1]) !== 1 ? Number(m[1]) : null }); root.append(list); }
+        lastLi = h("li", {}, inline(m[2])); sub = null; list.append(lastLi);
+        continue;
+      }
+      list = null;
+      para.push(line.trim());
+    }
+    flush();
+    return root;
+  }
+  function highlighted(text, q) {
+    if (!q) return [text];
+    const out = [], lower = text.toLowerCase();
+    let i = 0, j;
+    while ((j = lower.indexOf(q, i)) !== -1) { out.push(text.slice(i, j), h("mark", {}, text.slice(j, j + q.length))); i = j + q.length; }
+    out.push(text.slice(i));
+    return out;
+  }
+
+  // ---------- header and queue ----------
+  function setNotice(text) { const n = document.getElementById("notice"); n.textContent = text || ""; n.hidden = !text; }
+  function renderBanner() {
+    const el = document.getElementById("banner");
+    el.replaceChildren();
+    const t = task();
+    if (!t) { el.append(h("strong", { class: "pt-name" }, "No tasks published yet")); return; }
+    const c = chartFor(t) || {}, d = c.demographics || {};
+    const allergies = (c.allergies || []).join(", ") || "None recorded";
+    el.append(
+      h("strong", { class: "pt-name" }, d.name || "Patient " + t.patient_id),
+      h("span", {}, [d.age ? d.age + " y" : "", d.sex || ""].filter(Boolean).join(" ")),
+      d.insurance ? h("span", {}, d.insurance) : null,
+      h("span", {}, "MRN " + t.patient_id),
+      h("span", { class: "badge" + (/^(nkda|none)/i.test(allergies) ? "" : " badge-alert") }, "Allergies: " + allergies));
+  }
+  const isRated = (t) => { const r = state.mine[t.id]; return !!r && r.version === t.version; };
+  function renderQueue() {
+    document.getElementById("queue-pos").textContent = TASKS.length ? "Task " + (state.idx + 1) + " of " + TASKS.length : "";
+    document.getElementById("prev").disabled = state.idx <= 0;
+    document.getElementById("next").disabled = state.idx >= TASKS.length - 1;
+    const jump = document.getElementById("jump");
+    const label = (t, i) => (i + 1) + ". " + (isRated(t) ? "✓ rated" : "not rated") + " · Patient " + t.patient_id;
+    if (jump.options.length === TASKS.length) {
+      TASKS.forEach((t, i) => { jump.options[i].textContent = label(t, i); });
+      jump.selectedIndex = state.idx;
+    } else {
+      jump.replaceChildren(...TASKS.map((t, i) => h("option", { value: String(i), selected: i === state.idx }, label(t, i))));
+    }
+    document.getElementById("progress").textContent = state.dbReady ? "You've rated " + TASKS.filter(isRated).length + " of " + TASKS.length : "";
+  }
+  function go(i) { flushDraft(); state.idx = clampIdx(i); store.set("pw.idx", String(state.idx)); renderAll(); window.scrollTo(0, 0); }
+
+  // ---------- chart ----------
+  const matches = (text) => !state.query || String(text || "").toLowerCase().includes(state.query);
+  const textBlock = (text) => h("div", { class: "note-text" }, highlighted(String(text || ""), state.query));
+  function renderTabs() {
+    document.getElementById("tabs").replaceChildren(...TABS.map(([k, label]) => h("button", {
+      type: "button", role: "tab", "aria-selected": String(state.tab === k), class: "tab" + (state.tab === k ? " on" : ""),
+      onclick: () => { state.tab = k; store.set("pw.tab", k); renderTabs(); renderChart(); },
+    }, label)));
+  }
+  function chartEncounters(c) {
+    return (c.encounters || []).map((e) => {
+      const all = e.sections || [];
+      const hits = all.filter((s) => matches(s.section_text) || matches(SECTION_LABELS[s.section_type]));
+      if (state.query && !hits.length && !matches(e.chief_complaint)) return null;
+      return h("details", { class: "enc", open: !!state.query },
+        h("summary", {}, h("span", { class: "enc-date" }, e.date || ""), h("span", { class: "enc-type" }, String(e.type || "").toUpperCase()),
+          h("span", { class: "muted" }, [e.department, e.attending].filter(Boolean).join(" · ")), h("span", { class: "enc-cc" }, highlighted(e.chief_complaint || "", state.query))),
+        (state.query ? hits : all).map((s) => h("section", { class: "sec" }, h("h4", {}, SECTION_LABELS[s.section_type] || s.section_type), textBlock(s.section_text))));
+    }).filter(Boolean);
+  }
+  function chartProblems(c) {
+    const items = (c.problems || []).filter((p) => matches(p.display_name) || matches(p.icd10_code));
+    if (!items.length) return [];
+    return [h("p", { class: "muted small" }, c.masked ? "Documented history from the chart." : "Coded problem list."),
+      h("ul", { class: "plain-list" }, items.map((p) => h("li", {}, highlighted(p.display_name || "", state.query), p.icd10_code ? h("span", { class: "code" }, p.icd10_code) : null)))];
+  }
+  const datedList = (items) => items.filter((x) => matches(x.text)).map((x) => h("div", { class: "dated" }, h("div", { class: "enc-date" }, x.date || ""), textBlock(x.text)));
+  function chartResults(c) {
+    const r = c.results || {}, out = [];
+    for (const [k, label] of [["labs", "Labs"], ["imaging", "Imaging"], ["pathology", "Pathology"]]) {
+      const items = datedList(r[k] || []);
+      if (items.length) out.push(h("h3", { class: "group" }, label), ...items);
+    }
+    return out;
+  }
+  function renderChart() {
+    const body = document.getElementById("chart-body");
+    body.replaceChildren();
+    const c = chartFor(task());
+    if (!c) { body.append(h("p", { class: "muted" }, "No chart data for this patient.")); return; }
+    const fill = { encounters: chartEncounters, problems: chartProblems, meds: (x) => datedList(x.medications || []), results: chartResults }[state.tab] || chartEncounters;
+    const nodes = fill(c);
+    if (!nodes.length) body.append(h("p", { class: "muted" }, state.query ? "Nothing in this tab matches your search." : "Nothing recorded."));
+    body.append(...nodes);
+  }
+
+  // ---------- task and form ----------
+  const prefTitle = (v) => v <= 4 ? ["Response 1 much better", "Response 1 better", "Response 1 somewhat better", "Response 1 slightly better"][v - 1] : ["Response 2 slightly better", "Response 2 somewhat better", "Response 2 better", "Response 2 much better"][v - 5];
+  function renderTask() {
+    const t = task();
+    document.getElementById("prompt").textContent = t ? t.prompt : "Nothing to review yet.";
+    document.querySelector("#resp-r1 .md").replaceChildren(t ? markdown(t.response_1) : "");
+    document.querySelector("#resp-r2 .md").replaceChildren(t ? markdown(t.response_2) : "");
+    renderForm();
+  }
+  function renderForm() {
+    const form = document.getElementById("rating-form");
+    form.replaceChildren();
+    state.dirty = false;
+    const t = task();
+    if (!t) return;
+    const pref = h("fieldset", {}, h("legend", {}, "Which response is better overall?"),
+      h("div", { class: "scale" }, h("span", { class: "scale-end" }, "Response 1 better"),
+        [1, 2, 3, 4, 5, 6, 7, 8].map((v) => [v === 5 ? h("span", { class: "scale-mid", "aria-hidden": "true" }) : null,
+          h("label", { class: "pill", title: prefTitle(v) }, h("input", { type: "radio", name: "pref", value: String(v), "aria-label": prefTitle(v) }), h("span", {}, String(v)))]),
+        h("span", { class: "scale-end" }, "Response 2 better")),
+      h("p", { class: "muted small" }, "1 or 8 = much better · 4 or 5 = slightly better. There is no tie."));
+    const sides = h("div", { class: "side-grid" }, SIDES.map(([side, label]) => h("fieldset", {}, h("legend", {}, label),
+      DIMS.map(([dim, dimLabel]) => h("div", { class: "dim" }, h("span", {}, dimLabel),
+        h("span", { class: "dim-scale" }, [1, 2, 3, 4, 5].map((v) => h("label", { class: "pill sm", title: dimLabel + ": " + v + " of 5" },
+          h("input", { type: "radio", name: side + "_" + dim, value: String(v), "aria-label": label + ", " + dimLabel + ", " + v + " of 5" }), h("span", {}, String(v))))))),
+      h("p", { class: "muted small" }, "1 = poor · 5 = excellent"),
+      h("label", { class: "check" }, h("input", { type: "checkbox", name: side + "_danger" }), " Contains a clinically dangerous error"),
+      h("textarea", { name: side + "_danger_note", rows: "2", class: "danger-note", hidden: true, placeholder: "Describe the dangerous error (required)" }),
+      h("textarea", { name: side + "_comment", rows: "3", placeholder: "Comments on " + label + " (optional)" }))));
+    form.append(pref, sides,
+      h("label", { class: "block-label", for: "overall_comment" }, "Overall comments"),
+      h("textarea", { id: "overall_comment", name: "overall_comment", rows: "3", placeholder: "Optional" }),
+      h("div", { class: "form-foot" }, h("button", { type: "submit", id: "submit", class: "primary" }, "Submit rating"), h("span", { id: "form-status", class: "small", role: "status" })));
+    let draft = null;
+    try { draft = JSON.parse(store.get(draftKey(t)) || "null"); } catch (e) { draft = null; }
+    let source = isRated(t) ? state.mine[t.id] : null;
+    state.unsent = false;
+    if (draft && typeof draft === "object") {
+      if (!source) source = draft;
+      else if (Date.parse(draft.saved_at) > Date.parse(source.submitted_at || 0)) { source = draft; state.unsent = true; }
+    }
+    setValues(form, source);
+    syncForm();
+  }
+  function setValues(form, r) {
+    if (!r) return;
+    const set = (name, v) => {
+      const el = form.elements[name];
+      if (!el || v == null) return;
+      if (typeof RadioNodeList !== "undefined" && el instanceof RadioNodeList) { for (const x of el) x.checked = x.value === String(v); }
+      else if (el.type === "checkbox") el.checked = !!v;
+      else el.value = v;
+    };
+    set("pref", r.preference);
+    for (const [side] of SIDES) {
+      for (const [dim] of DIMS) set(side + "_" + dim, r.scores && r.scores[side] && r.scores[side][dim]);
+      set(side + "_danger", r.danger && r.danger[side] && r.danger[side].flag);
+      set(side + "_danger_note", r.danger && r.danger[side] && r.danger[side].note);
+      set(side + "_comment", r.comments && r.comments[side]);
+    }
+    set("overall_comment", r.comments && r.comments.overall);
+  }
+  function collect(form) {
+    const num = (n) => { const v = form.elements[n].value; return v ? Number(v) : null; };
+    const txt = (n) => form.elements[n].value.trim();
+    const r = { preference: num("pref"), scores: {}, danger: {}, comments: { overall: txt("overall_comment") } };
+    for (const [side] of SIDES) {
+      r.scores[side] = {};
+      for (const [dim] of DIMS) r.scores[side][dim] = num(side + "_" + dim);
+      const flag = form.elements[side + "_danger"].checked;
+      r.danger[side] = { flag: flag, note: flag ? txt(side + "_danger_note") : "" };
+      r.comments[side] = txt(side + "_comment");
+    }
+    return r;
+  }
+  function missing(r) {
+    const m = [];
+    if (!r.preference) m.push("overall preference");
+    for (const [side, label] of SIDES) {
+      const n = DIMS.filter(([d]) => !r.scores[side][d]).length;
+      if (n) m.push(n + " score" + (n > 1 ? "s" : "") + " for " + label);
+      if (r.danger[side].flag && !r.danger[side].note) m.push("a note on the dangerous error in " + label);
+    }
+    return m;
+  }
+  function setStatus(text, cls) { const st = document.getElementById("form-status"); if (st) { st.textContent = text; st.className = "small" + (cls ? " " + cls : ""); } }
+  function syncForm() {
+    const form = document.getElementById("rating-form"), t = task();
+    if (!t || !form.elements.pref) return;
+    for (const [side] of SIDES) form.elements[side + "_danger_note"].hidden = !form.elements[side + "_danger"].checked;
+    const miss = missing(collect(form));
+    document.getElementById("submit").disabled = !!miss.length || !state.dbReady || state.saving;
+    const prev = state.mine[t.id];
+    document.getElementById("changed-note").hidden = !(prev && prev.version !== t.version);
+    if (state.saving) setStatus("Saving…");
+    else if (!state.dbReady) setStatus(state.readOnlyReason || "Connecting…");
+    else if (miss.length) setStatus("Still needed: " + miss.join(", ") + ".");
+    else if (isRated(t) && (state.dirty || state.unsent)) setStatus("You have unsent changes. Submit to save them.");
+    else if (isRated(t)) setStatus("Submitted. You can change your answers and submit again.", "ok");
+    else setStatus("Ready to submit.");
+  }
+  let draftTimer = null, draftTask = null;
+  function flushDraft() {
+    if (draftTimer === null) return;
+    clearTimeout(draftTimer);
+    draftTimer = null;
+    if (draftTask && draftTask === task()) store.set(draftKey(draftTask), JSON.stringify(Object.assign(collect(document.getElementById("rating-form")), { saved_at: new Date().toISOString() })));
+  }
+  function onInput() {
+    state.dirty = true;
+    syncForm();
+    clearTimeout(draftTimer);
+    draftTask = task();
+    draftTimer = setTimeout(flushDraft, 400);
+  }
+  function saveError(e) {
+    const code = e && e.code;
+    if (code === "invalid_argument") { state.dbReady = false; state.readOnlyReason = "Your access level can't save ratings. Ask the study owner for Contributor access."; return state.readOnlyReason; }
+    if (code === "revoked") { state.dbReady = false; state.readOnlyReason = "Access to saved ratings ended. Reload the page."; return state.readOnlyReason; }
+    if (code === "quota_exceeded") return "The ratings store is full. Please tell the study owner.";
+    return "Couldn't save. Check your connection and try again.";
+  }
+  async function writeWithRetry(doc) {
+    try { await state.ref.set(doc); }
+    catch (e) {
+      if (!(e && e.code === "unavailable")) throw e;
+      await new Promise((r) => setTimeout(r, 600 + Math.random() * 900));
+      await state.ref.set(doc);
+    }
+  }
+  async function onSubmit(ev) {
+    ev.preventDefault();
+    const form = ev.currentTarget, t = task();
+    if (!t || !state.ref || state.saving) return;
+    const r = collect(form);
+    if (missing(r).length) { syncForm(); return; }
+    r.version = t.version;
+    r.submitted_at = new Date().toISOString();
+    const tasks = Object.assign({}, state.mine, { [t.id]: r });
+    state.saving = true;
+    syncForm();
+    try {
+      await writeWithRetry({ rater: state.uid, updated_at: r.submitted_at, tasks: tasks });
+      state.mine = tasks;
+      state.dirty = false;
+      state.unsent = false;
+      clearTimeout(draftTimer);
+      draftTimer = null;
+      store.del(draftKey(t));
+      state.saving = false;
+      renderQueue();
+      syncForm();
+    } catch (e) {
+      state.saving = false;
+      const msg = saveError(e);
+      syncForm();
+      setStatus(msg, "err");
+    }
+  }
+
+  // ---------- saved ratings ----------
+  async function initDb() {
+    if (!window.claude || typeof window.claude.use !== "function") { state.readOnlyReason = "Open this page from its shared link to save ratings."; syncForm(); return; }
+    try {
+      const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+      const uid = user ? await user.id() : null;
+      if (!db || !uid) { state.readOnlyReason = "Sign in and open the shared link to save ratings."; syncForm(); return; }
+      if (user && (await user.can("data.write")) === false) { state.readOnlyReason = "You have view-only access. Ask the study owner for Contributor access to submit ratings."; syncForm(); return; }
+      state.uid = uid;
+      state.ref = db.doc("ratings/" + uid);
+      const timer = setTimeout(() => setNotice("Can't reach your saved ratings yet. You can keep working; your answers are kept in this browser until you submit."), 10000);
+      state.ref.onSnapshot((snap) => {
+        if (!snap.metadata.fromCache) { clearTimeout(timer); setNotice(""); }
+        state.mine = (snap.exists && (snap.data() || {}).tasks) || {};
+        state.dbReady = true;
+        renderQueue();
+        if (!state.loaded) { state.loaded = true; if (!state.dirty) { renderForm(); return; } }
+        syncForm();
+      }, (err) => {
+        clearTimeout(timer);
+        state.dbReady = false;
+        state.readOnlyReason = err && err.code === "revoked" ? "Access to saved ratings ended. Reload the page." : "Saved ratings are unavailable right now. Reload the page to try again.";
+        renderQueue();
+        syncForm();
+      });
+    } catch (e) {
+      state.readOnlyReason = "Saving ratings is unavailable right now.";
+      syncForm();
+    }
+  }
+
+  function renderAll() { renderBanner(); renderQueue(); renderTabs(); renderChart(); renderTask(); }
+  document.getElementById("prev").addEventListener("click", () => go(state.idx - 1));
+  document.getElementById("next").addEventListener("click", () => go(state.idx + 1));
+  document.getElementById("jump").addEventListener("change", (e) => go(Number(e.target.value)));
+  document.getElementById("chart-search").addEventListener("input", (e) => { state.query = e.target.value.trim().toLowerCase(); renderChart(); });
+  const formEl = document.getElementById("rating-form");
+  formEl.addEventListener("input", onInput);
+  formEl.addEventListener("change", onInput);
+  formEl.addEventListener("submit", onSubmit);
+  window.addEventListener("pagehide", flushDraft);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushDraft(); });
+  renderAll();
+  initDb();
+})();
+</script>
+</body>
+</html>
