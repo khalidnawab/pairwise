@@ -1,0 +1,9 @@
+# One task = one prompt about one patient. IDs: lowercase letters, digits, hyphens.
+- id: ruq-pain-history
+  patient_id: 1679
+  prompt: "She's back in the ED with right upper quadrant pain. What in her history matters for the workup?"
+
+# A template: one task per patient, IDs become previsit-summary-<patient id>.
+# - id: previsit-summary
+#   patient_ids: [1679, 1680]
+#   prompt: "Write a pre-visit summary for this patient's next appointment."
