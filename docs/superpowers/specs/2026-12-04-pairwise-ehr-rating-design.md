@@ -93,9 +93,10 @@ The owner writes `runs/<id>/ideal.md` as Markdown. The pipeline only reads it. `
   - the masked problem list
 
   It's cached in `runs/_charts/<patient_id>.json`; `--refresh-charts` re-fetches.
-- **Order.** Response 1 or 2 is chosen with a random generator seeded with the task ID, so the order is stable across rebuilds.
+- **Order.** The first time a task is built, Response 1 or 2 is chosen with a random generator seeded with the task ID and a secret salt stored in `key.json`, so the order can't be recomputed from the page. Later builds reuse the task's most recent slot from `key.json`, so the order is stable across rebuilds and new versions.
+- **Normalisation.** Both responses go through the same normalisation before versioning: a leading BOM is dropped, line endings become LF, trailing whitespace is stripped from every line, and surrounding blank lines are removed. Formatting can't tell them apart.
 - **Task version.** The first 12 hex characters of the SHA-256 of the prompt, the model response and the owner's response.
-- **Key.** `key.json` is `{tasks: {<task id>: {latest: <version>, versions: {<version>: {model_slot: 1|2, model, served_by}}}}}`. Older versions are kept, so ratings of an earlier version can still be unblinded. It is never published.
+- **Key.** `key.json` is `{salt: <hex>, tasks: {<task id>: {latest: <version>, versions: {<version>: {model_slot: 1|2, model, served_by}}}}}`. Older versions are kept, so ratings of an earlier version can still be unblinded. It is never published.
 - **Page payload.** Per task: ID, version, patient ID, prompt, `response_1`, `response_2`, plus the charts, deduplicated by patient. It contains no slot labels, model names, trace or key data.
 - **Self-identification warning.** Build warns, without failing, when a response contains phrases that could reveal its source (for example "as an AI", "Claude", "language model"), so the owner can edit before publishing.
 - **Output.** `site/index.html`: a single self-contained file, built from the template in `pairwise/page/` with the payload inlined as JSON.
@@ -112,7 +113,7 @@ Layout A (side by side), styled like an EHR, with light and dark themes. Works a
 - **Right side, the task:** the prompt; Response 1 and Response 2 side by side, rendered from Markdown with all text escaped (no raw HTML); then the rating form.
 - **Rating form:**
   - **Preference** on an 8-point forced choice, `1 2 3 4 | 5 6 7 8`. 1 to 4 favor Response 1 and 5 to 8 favor Response 2; the further from the center, the stronger the preference. Required.
-  - **Per response, 1 to 5:** clinical accuracy, completeness, safety, concision and usefulness. All required.
+  - **Per response, 1 to 5:** four scores: clinical accuracy, completeness, safety, and concision and usefulness (one combined score, not two). All four are required for each response.
   - **Per response:** a dangerous-error flag. If the flag is set, a note is required.
   - **Free text:** a comment on Response 1, on Response 2, and overall. Optional.
 - **Saving.** Submit is enabled only when the required fields are filled in. A rater can reopen and change a submitted rating. Unsent drafts are kept in the browser's localStorage, with all access in try/catch.
@@ -128,14 +129,15 @@ Layout A (side by side), styled like an EHR, with light and dark themes. Works a
 
 ### 8. Export (`pairwise/export.py`, CLI `pairwise export`)
 
-Input is a JSON dump of the ratings collection. Claude produces it with `ArtifactData` `list` on request and saves it to `runs/_ratings.json`. The export joins each rating with `key.json` on task ID and version; a rating on an older version is unblinded through that version's key entry and marked `stale`; an unknown version is marked `unknown`.
+Input is a JSON dump of the ratings collection. Claude produces it with `ArtifactData` `list` on request and saves it to `runs/_ratings.json`. The export joins each rating with `key.json` on task ID and version; a rating on an older version is unblinded through that version's key entry and marked `stale`; an unknown version is marked `unknown`. A rating whose preference is missing or not an integer 1 to 8 is marked `invalid` (its unblinded fields stay empty) rather than aborting the export.
 
-It writes `results.jsonl` (full records) and `results.csv` (one row per rating) with:
+It writes `results.jsonl` (full records: each row plus a `rating` field holding the raw rating as stored) and `results.csv` (one row per rating) with:
 - Rater name: resolved from the rater ID when Claude supplies a name map, otherwise the ID.
 - The raw 1 to 8 preference, and `prefers_human` (bool).
 - `human_pref_strength` from 1 to 4, where 1 is weakest and 4 is strongest, toward whichever side was preferred.
 - `signed_pref`, from −4 (strongly prefers the model) to +4 (strongly prefers the human), with no 0. This is computed from the slot in `key.json`.
 - The dimension scores mapped to `model_*` and `human_*`, the flags and notes, and the comments mapped to model or human.
+- The raw per-response data, filled on every row including `unknown` and `invalid` ones: `r1_*` and `r2_*` scores, `r1_danger`, `r1_danger_note`, `r2_danger`, `r2_danger_note`, `comment_r1`, `comment_r2`.
 
 ## Blinding requirements
 

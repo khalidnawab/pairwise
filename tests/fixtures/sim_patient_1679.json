@@ -1,0 +1,1379 @@
+{
+ "tool_definitions": [
+  {
+   "name": "search_patients",
+   "description": "Search for patients by name, gender, or MRN (patient ID).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Patient name to search for"
+     },
+     "gender": {
+      "type": "string",
+      "enum": [
+       "male",
+       "female"
+      ]
+     },
+     "mrn": {
+      "type": "string",
+      "description": "Patient ID / MRN"
+     }
+    }
+   }
+  },
+  {
+   "name": "open_chart",
+   "description": "Open a patient's chart. Returns demographics, active problems, recent encounters, medications, and allergies.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "patient_id": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "patient_id"
+    ]
+   }
+  },
+  {
+   "name": "view_encounters",
+   "description": "List all encounters for a patient in chronological order.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "patient_id": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "patient_id"
+    ]
+   }
+  },
+  {
+   "name": "view_encounter_detail",
+   "description": "View a specific encounter with all available EHR sections (filtered by role).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "encounter_id": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "encounter_id"
+    ]
+   }
+  },
+  {
+   "name": "view_section",
+   "description": "View a single EHR section by its ID.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "section_id": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "section_id"
+    ]
+   }
+  },
+  {
+   "name": "view_results",
+   "description": "View lab, imaging, or pathology results for a patient.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "patient_id": {
+      "type": "integer"
+     },
+     "result_type": {
+      "type": "string",
+      "enum": [
+       "labs",
+       "imaging",
+       "pathology"
+      ]
+     }
+    },
+    "required": [
+     "patient_id",
+     "result_type"
+    ]
+   }
+  },
+  {
+   "name": "search_chart",
+   "description": "Search across all EHR sections for a patient using keywords or clinical terms.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "patient_id": {
+      "type": "integer"
+     },
+     "query": {
+      "type": "string",
+      "description": "Search terms (e.g., 'chest pain', 'hemoglobin')"
+     }
+    },
+    "required": [
+     "patient_id",
+     "query"
+    ]
+   }
+  },
+  {
+   "name": "view_problem_list",
+   "description": "View the active problem list (diagnoses) for a patient.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "patient_id": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "patient_id"
+    ]
+   }
+  },
+  {
+   "name": "view_medications",
+   "description": "View current and historical medications for a patient.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "patient_id": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "patient_id"
+    ]
+   }
+  },
+  {
+   "name": "submit_diagnosis",
+   "description": "Submit a diagnosis prediction for a patient.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "patient_id": {
+      "type": "integer"
+     },
+     "diagnosis_name": {
+      "type": "string"
+     },
+     "icd10_code": {
+      "type": "string",
+      "description": "ICD-10-CM code (optional)"
+     }
+    },
+    "required": [
+     "patient_id",
+     "diagnosis_name"
+    ]
+   }
+  },
+  {
+   "name": "submit_summary",
+   "description": "Submit a clinical context summary for a patient.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "patient_id": {
+      "type": "integer"
+     },
+     "summary": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "patient_id",
+     "summary"
+    ]
+   }
+  },
+  {
+   "name": "submit_pre_read",
+   "description": "Submit a radiology pre-read assessment for an imaging order.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "order_id": {
+      "type": "integer"
+     },
+     "summary": {
+      "type": "string"
+     },
+     "impression": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "order_id",
+     "summary"
+    ]
+   }
+  },
+  {
+   "name": "submit_rankings",
+   "description": "Submit evidence passage relevance rankings for a set of diagnoses.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "patient_id": {
+      "type": "integer"
+     },
+     "rankings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "passage_id": {
+         "type": "string"
+        },
+        "grade": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "passage_id",
+        "grade"
+       ]
+      },
+      "description": "Relevance rankings: passage_id + grade (0-3)"
+     }
+    },
+    "required": [
+     "patient_id",
+     "rankings"
+    ]
+   }
+  }
+ ],
+ "open_chart": {
+  "patient_id": 1679,
+  "name": "Patient 1679",
+  "age": 28,
+  "sex": "F",
+  "race_ethnicity": "Non-Hispanic White",
+  "insurance": "Private PPO",
+  "pcp": null,
+  "active_problems": [
+   {
+    "diagnosis_id": 1401,
+    "display_name": "Otosclerosis",
+    "icd10_code": "H80.01",
+    "snomed_id": "11543004"
+   },
+   {
+    "diagnosis_id": 1520,
+    "display_name": "Thyroid nodule with suspicious sonographic features for malignancy",
+    "icd10_code": "E04.1",
+    "snomed_id": "269846003"
+   },
+   {
+    "diagnosis_id": 2403,
+    "display_name": "Occupational chemical exposure",
+    "icd10_code": "Z77.098",
+    "snomed_id": "371704001"
+   },
+   {
+    "diagnosis_id": 5020,
+    "display_name": "Maternal listeriosis",
+    "icd10_code": "A32.9",
+    "snomed_id": "4241002"
+   },
+   {
+    "diagnosis_id": 5075,
+    "display_name": "Maternal opioid use during pregnancy",
+    "icd10_code": "O99.323",
+    "snomed_id": null
+   },
+   {
+    "diagnosis_id": 5733,
+    "display_name": "Short cervix in pregnancy",
+    "icd10_code": "O26.872",
+    "snomed_id": "609133009"
+   },
+   {
+    "diagnosis_id": 5739,
+    "display_name": "Placenta accreta",
+    "icd10_code": "O43.212",
+    "snomed_id": "70129008"
+   },
+   {
+    "diagnosis_id": 6758,
+    "display_name": "Acute calculous cholecystitis",
+    "icd10_code": "K80.01",
+    "snomed_id": "59771005"
+   }
+  ],
+  "recent_encounters": [
+   {
+    "encounter_id": 6840,
+    "date": "2020-12-15",
+    "type": "ed",
+    "chief_complaint": "Sudden onset epigastric and right upper quadrant pain after fatty meal with nausea and vomiting",
+    "department": "Emergency Medicine",
+    "attending": "Dr. David Kim"
+   },
+   {
+    "encounter_id": 6845,
+    "date": "2020-11-15",
+    "type": "ed",
+    "chief_complaint": "Fever, myalgia, and back pain 24 hours after consuming deli meats and unpasteurized cheese",
+    "department": "Emergency Medicine",
+    "attending": "Dr. Priya Patel"
+   },
+   {
+    "encounter_id": 6846,
+    "date": "2020-10-15",
+    "type": "ed",
+    "chief_complaint": "Decreased fetal movements for 12 hours in setting of chronic oxycodone use",
+    "department": "Emergency Medicine",
+    "attending": "Dr. James O'Brien"
+   },
+   {
+    "encounter_id": 6847,
+    "date": "2020-09-15",
+    "type": "outpatient",
+    "chief_complaint": "Routine prenatal visit with questions about occupational chemical exposure and dietary fish intake",
+    "department": "Obstetrics & Gynecology",
+    "attending": "Dr. Maria Gonzalez"
+   },
+   {
+    "encounter_id": 6844,
+    "date": "2020-07-15",
+    "type": "outpatient",
+    "chief_complaint": "Routine prenatal visit at 24 weeks gestation with occasional mild spotting",
+    "department": "Obstetrics & Gynecology",
+    "attending": "Dr. Maria Gonzalez"
+   }
+  ],
+  "medications": [
+   "Home Medications:",
+   "- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain",
+   "- Prenatal vitamin 1 tablet PO daily"
+  ],
+  "allergies": [
+   "NKDA"
+  ]
+ },
+ "view_encounters": [
+  {
+   "encounter_id": 6841,
+   "date": "2020-01-15",
+   "type": "outpatient",
+   "chief_complaint": "Palpable neck mass noticed 2 weeks ago without pain or dysphagia",
+   "department": "Otolaryngology",
+   "attending": "Dr. Sarah Chen"
+  },
+  {
+   "encounter_id": 6842,
+   "date": "2020-04-15",
+   "type": "outpatient",
+   "chief_complaint": "Progressive difficulty hearing low-pitched sounds over 6 months, worsening since conception",
+   "department": "Otolaryngology",
+   "attending": "Dr. Sarah Chen"
+  },
+  {
+   "encounter_id": 6843,
+   "date": "2020-06-15",
+   "type": "outpatient",
+   "chief_complaint": "Routine prenatal visit at 20 weeks gestation with screening cervical length assessment",
+   "department": "Obstetrics & Gynecology",
+   "attending": "Dr. Maria Gonzalez"
+  },
+  {
+   "encounter_id": 6844,
+   "date": "2020-07-15",
+   "type": "outpatient",
+   "chief_complaint": "Routine prenatal visit at 24 weeks gestation with occasional mild spotting",
+   "department": "Obstetrics & Gynecology",
+   "attending": "Dr. Maria Gonzalez"
+  },
+  {
+   "encounter_id": 6847,
+   "date": "2020-09-15",
+   "type": "outpatient",
+   "chief_complaint": "Routine prenatal visit with questions about occupational chemical exposure and dietary fish intake",
+   "department": "Obstetrics & Gynecology",
+   "attending": "Dr. Maria Gonzalez"
+  },
+  {
+   "encounter_id": 6846,
+   "date": "2020-10-15",
+   "type": "ed",
+   "chief_complaint": "Decreased fetal movements for 12 hours in setting of chronic oxycodone use",
+   "department": "Emergency Medicine",
+   "attending": "Dr. James O'Brien"
+  },
+  {
+   "encounter_id": 6845,
+   "date": "2020-11-15",
+   "type": "ed",
+   "chief_complaint": "Fever, myalgia, and back pain 24 hours after consuming deli meats and unpasteurized cheese",
+   "department": "Emergency Medicine",
+   "attending": "Dr. Priya Patel"
+  },
+  {
+   "encounter_id": 6840,
+   "date": "2020-12-15",
+   "type": "ed",
+   "chief_complaint": "Sudden onset epigastric and right upper quadrant pain after fatty meal with nausea and vomiting",
+   "department": "Emergency Medicine",
+   "attending": "Dr. David Kim"
+  }
+ ],
+ "view_problem_list": [
+  {
+   "diagnosis_id": 1401,
+   "display_name": "Otosclerosis",
+   "icd10_code": "H80.01",
+   "snomed_id": "11543004"
+  },
+  {
+   "diagnosis_id": 1520,
+   "display_name": "Thyroid nodule with suspicious sonographic features for malignancy",
+   "icd10_code": "E04.1",
+   "snomed_id": "269846003"
+  },
+  {
+   "diagnosis_id": 2403,
+   "display_name": "Occupational chemical exposure",
+   "icd10_code": "Z77.098",
+   "snomed_id": "371704001"
+  },
+  {
+   "diagnosis_id": 5020,
+   "display_name": "Maternal listeriosis",
+   "icd10_code": "A32.9",
+   "snomed_id": "4241002"
+  },
+  {
+   "diagnosis_id": 5075,
+   "display_name": "Maternal opioid use during pregnancy",
+   "icd10_code": "O99.323",
+   "snomed_id": null
+  },
+  {
+   "diagnosis_id": 5733,
+   "display_name": "Short cervix in pregnancy",
+   "icd10_code": "O26.872",
+   "snomed_id": "609133009"
+  },
+  {
+   "diagnosis_id": 5739,
+   "display_name": "Placenta accreta",
+   "icd10_code": "O43.212",
+   "snomed_id": "70129008"
+  },
+  {
+   "diagnosis_id": 6758,
+   "display_name": "Acute calculous cholecystitis",
+   "icd10_code": "K80.01",
+   "snomed_id": "59771005"
+  }
+ ],
+ "view_medications": [
+  {
+   "section_id": 1131,
+   "encounter_id": 6841,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1143,
+   "encounter_id": 6842,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1153,
+   "encounter_id": 6843,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1164,
+   "encounter_id": 6844,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1175,
+   "encounter_id": 6847,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1185,
+   "encounter_id": 6846,
+   "section_type": "medications",
+   "section_text": "She takes prescribed oxycodone.\n\nHome Medications:\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1195,
+   "encounter_id": 6845,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1207,
+   "encounter_id": 6840,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  }
+ ],
+ "view_results": {
+  "labs": [
+   {
+    "encounter_id": 6841,
+    "encounter_date": "2020-01-15",
+    "section_text": "Thyroid function tests reveal:\n\n- Thyroid-stimulating hormone (TSH): 2.5 mIU/L (normal range: 0.4-4.0 mIU/L)\n- Free thyroxine (Free T4): 1.2 ng/dL (normal range: 0.8-1.8 ng/dL)"
+   },
+   {
+    "encounter_id": 6845,
+    "encounter_date": "2020-11-15",
+    "section_text": "Laboratory studies reveal:\n\n- White blood cell count: 15,000/mm³ (Normal: 4,500-11,000/mm³)\n- Hemoglobin: 12.5 g/dL (Normal: 11.6-15.0 g/dL)\n- Platelets: 250,000/mm³ (Normal: 150,000-400,000/mm³)\n- Blood cultures are pending."
+   },
+   {
+    "encounter_id": 6840,
+    "encounter_date": "2020-12-15",
+    "section_text": "Laboratory studies show a mildly elevated WBC count."
+   }
+  ],
+  "imaging": [
+   {
+    "encounter_id": 6841,
+    "encounter_date": "2020-01-15",
+    "section_text": "A thyroid ultrasound is performed, which shows a 2 cm solid nodule with microcalcifications and irregular margins. There is no cervical lymphadenopathy.",
+    "has_order": true
+   },
+   {
+    "encounter_id": 6843,
+    "encounter_date": "2020-06-15",
+    "section_text": "A routine transvaginal ultrasound reveals a cervical length of 2.3 cm with no funnelling. There are no signs of placenta previa or fetal anomalies",
+    "has_order": true
+   },
+   {
+    "encounter_id": 6844,
+    "encounter_date": "2020-07-15",
+    "section_text": "Her obstetric ultrasound today shows a low-lying placenta, 1.5 cm from the internal cervical os, with evidence of myometrial thinning and multiple placental lacunae.",
+    "has_order": true
+   },
+   {
+    "encounter_id": 6845,
+    "encounter_date": "2020-11-15",
+    "section_text": "An obstetric ultrasound shows no abnormalities.",
+    "has_order": true
+   },
+   {
+    "encounter_id": 6840,
+    "encounter_date": "2020-12-15",
+    "section_text": "A right upper quadrant ultrasound reveals gallstones with gallbladder wall thickening and pericholecystic fluid, but no biliary duct dilation.",
+    "has_order": true
+   }
+  ],
+  "pathology": []
+ },
+ "search_chart_oxycodone": [
+  {
+   "section_id": 1207,
+   "encounter_id": 6840,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1131,
+   "encounter_id": 6841,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1143,
+   "encounter_id": 6842,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1153,
+   "encounter_id": 6843,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1164,
+   "encounter_id": 6844,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1195,
+   "encounter_id": 6845,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1181,
+   "encounter_id": 6846,
+   "section_type": "chief_complaint",
+   "section_text": "Decreased fetal movements for 12 hours in setting of chronic oxycodone use",
+   "section_order": 0
+  },
+  {
+   "section_id": 1182,
+   "encounter_id": 6846,
+   "section_type": "hpi",
+   "section_text": "The patient is a 28-year-old female with chronic lower back pain, otosclerosis, and a thyroid nodule with suspicious sonographic features who presents to the emergency department with decreased fetal movements for 12 hours. Her pregnancy has been uncomplicated, and she has received regular prenatal care. She received her last dose of oxycodone 4 hours ago.",
+   "section_order": 1
+  },
+  {
+   "section_id": 1185,
+   "encounter_id": 6846,
+   "section_type": "medications",
+   "section_text": "She takes prescribed oxycodone.\n\nHome Medications:\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  },
+  {
+   "section_id": 1175,
+   "encounter_id": 6847,
+   "section_type": "medications",
+   "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+   "section_order": 4
+  }
+ ],
+ "view_encounter_detail": {
+  "6841": {
+   "encounter_id": 6841,
+   "patient_id": 1679,
+   "date": "2020-01-15",
+   "type": "outpatient",
+   "chief_complaint": "Palpable neck mass noticed 2 weeks ago without pain or dysphagia",
+   "department": "Otolaryngology",
+   "attending": "Dr. Sarah Chen",
+   "sections": [
+    {
+     "section_id": 1127,
+     "encounter_id": 6841,
+     "section_type": "chief_complaint",
+     "section_text": "Palpable neck mass noticed 2 weeks ago without pain or dysphagia",
+     "section_order": 0
+    },
+    {
+     "section_id": 1128,
+     "encounter_id": 6841,
+     "section_type": "hpi",
+     "section_text": "She presents to her primary care physician with a palpable neck mass that she noticed 2 weeks ago. She reports no pain, dysphagia, or changes in her voice.",
+     "section_order": 1
+    },
+    {
+     "section_id": 1129,
+     "encounter_id": 6841,
+     "section_type": "pmh",
+     "section_text": "Active Problem List:\n- Chronic lower back pain\n- Otosclerosis\n- Thyroid nodule with suspicious sonographic features",
+     "section_order": 2
+    },
+    {
+     "section_id": 1130,
+     "encounter_id": 6841,
+     "section_type": "psh",
+     "section_text": "- Uncomplicated vaginal delivery x2",
+     "section_order": 3
+    },
+    {
+     "section_id": 1131,
+     "encounter_id": 6841,
+     "section_type": "medications",
+     "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+     "section_order": 4
+    },
+    {
+     "section_id": 1132,
+     "encounter_id": 6841,
+     "section_type": "allergies",
+     "section_text": "NKDA",
+     "section_order": 5
+    },
+    {
+     "section_id": 1133,
+     "encounter_id": 6841,
+     "section_type": "family_history",
+     "section_text": "She has no family history of thyroid disease or cancer.",
+     "section_order": 6
+    },
+    {
+     "section_id": 1134,
+     "encounter_id": 6841,
+     "section_type": "social_history",
+     "section_text": "Smoking: Never. Alcohol: None. Occupation: Laboratory technician.",
+     "section_order": 7
+    },
+    {
+     "section_id": 1135,
+     "encounter_id": 6841,
+     "section_type": "physical_exam",
+     "section_text": "On physical examination, a solitary, firm, non-tender nodule is palpated in the right lobe of the thyroid gland. The remainder of the examination is normal.",
+     "section_order": 8
+    },
+    {
+     "section_id": 1136,
+     "encounter_id": 6841,
+     "section_type": "labs",
+     "section_text": "Thyroid function tests reveal:\n\n- Thyroid-stimulating hormone (TSH): 2.5 mIU/L (normal range: 0.4-4.0 mIU/L)\n- Free thyroxine (Free T4): 1.2 ng/dL (normal range: 0.8-1.8 ng/dL)",
+     "section_order": 9
+    },
+    {
+     "section_id": 1137,
+     "encounter_id": 6841,
+     "section_type": "imaging",
+     "section_text": "A thyroid ultrasound is performed, which shows a 2 cm solid nodule with microcalcifications and irregular margins. There is no cervical lymphadenopathy.",
+     "section_order": 10
+    },
+    {
+     "section_id": 1138,
+     "encounter_id": 6841,
+     "section_type": "assessment",
+     "section_text": "Given the patient&#x27;s pregnancy and the sonographic features of the nodule,",
+     "section_order": 11
+    }
+   ]
+  },
+  "6842": {
+   "encounter_id": 6842,
+   "patient_id": 1679,
+   "date": "2020-04-15",
+   "type": "outpatient",
+   "chief_complaint": "Progressive difficulty hearing low-pitched sounds over 6 months, worsening since conception",
+   "department": "Otolaryngology",
+   "attending": "Dr. Sarah Chen",
+   "sections": [
+    {
+     "section_id": 1139,
+     "encounter_id": 6842,
+     "section_type": "chief_complaint",
+     "section_text": "Progressive difficulty hearing low-pitched sounds over 6 months, worsening since conception",
+     "section_order": 0
+    },
+    {
+     "section_id": 1140,
+     "encounter_id": 6842,
+     "section_type": "hpi",
+     "section_text": "The patient returns to the Otolaryngology clinic three months following her prior evaluation for a thyroid nodule with suspicious sonographic features. She is currently in her second trimester of pregnancy and presents with a 6-month history of progressive difficulty hearing, especially when listening to low-pitched sounds. She reports that her hearing problems have worsened since conception. She denies any ear pain, discharge, or vertigo.",
+     "section_order": 1
+    },
+    {
+     "section_id": 1141,
+     "encounter_id": 6842,
+     "section_type": "pmh",
+     "section_text": "Active Problem List:\n- Thyroid nodule with suspicious sonographic features for malignancy (diagnosed 2020-01-15)\n- Chronic lower back pain\n- Otosclerosis\n- Thyroid nodule with suspicious sonographic features",
+     "section_order": 2
+    },
+    {
+     "section_id": 1142,
+     "encounter_id": 6842,
+     "section_type": "psh",
+     "section_text": "- Uncomplicated vaginal delivery x2",
+     "section_order": 3
+    },
+    {
+     "section_id": 1143,
+     "encounter_id": 6842,
+     "section_type": "medications",
+     "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+     "section_order": 4
+    },
+    {
+     "section_id": 1144,
+     "encounter_id": 6842,
+     "section_type": "allergies",
+     "section_text": "NKDA",
+     "section_order": 5
+    },
+    {
+     "section_id": 1145,
+     "encounter_id": 6842,
+     "section_type": "family_history",
+     "section_text": "She reports that her mother had similar symptoms at a young age.",
+     "section_order": 6
+    },
+    {
+     "section_id": 1146,
+     "encounter_id": 6842,
+     "section_type": "social_history",
+     "section_text": "Smoking: Never. Alcohol: None. Occupation: Laboratory technician.",
+     "section_order": 7
+    },
+    {
+     "section_id": 1147,
+     "encounter_id": 6842,
+     "section_type": "physical_exam",
+     "section_text": "On physical examination, there is no evidence of external ear abnormalities, and the tympanic membranes appear normal bilaterally. Weber test lateralizes to the right ear, and Rinne test shows bone conduction to be greater than air conduction in the right ear.",
+     "section_order": 8
+    },
+    {
+     "section_id": 1148,
+     "encounter_id": 6842,
+     "section_type": "other_studies",
+     "section_text": "Audiometry confirms conductive hearing loss in the right ear.",
+     "section_order": 9
+    }
+   ]
+  },
+  "6843": {
+   "encounter_id": 6843,
+   "patient_id": 1679,
+   "date": "2020-06-15",
+   "type": "outpatient",
+   "chief_complaint": "Routine prenatal visit at 20 weeks gestation with screening cervical length assessment",
+   "department": "Obstetrics & Gynecology",
+   "attending": "Dr. Maria Gonzalez",
+   "sections": [
+    {
+     "section_id": 1149,
+     "encounter_id": 6843,
+     "section_type": "chief_complaint",
+     "section_text": "Routine prenatal visit at 20 weeks gestation with screening cervical length assessment",
+     "section_order": 0
+    },
+    {
+     "section_id": 1150,
+     "encounter_id": 6843,
+     "section_type": "hpi",
+     "section_text": "She returns for prenatal care at 20 weeks with otosclerosis and thyroid nodule. She reports feeling well with no contractions, vaginal bleeding, or fluid leakage. Her prenatal course has been unremarkable, and she has been compliant with prenatal vitamins.",
+     "section_order": 1
+    },
+    {
+     "section_id": 1151,
+     "encounter_id": 6843,
+     "section_type": "pmh",
+     "section_text": "Active Problem List:\n- Thyroid nodule with suspicious sonographic features for malignancy (diagnosed 2020-01-15)\n- Otosclerosis (diagnosed 2020-04-15)\n- Chronic lower back pain\n- Thyroid nodule with suspicious sonographic features\n\nHer previous pregnancy was uncomplicated, and she delivered at term.",
+     "section_order": 2
+    },
+    {
+     "section_id": 1152,
+     "encounter_id": 6843,
+     "section_type": "psh",
+     "section_text": "- Uncomplicated vaginal delivery x2",
+     "section_order": 3
+    },
+    {
+     "section_id": 1153,
+     "encounter_id": 6843,
+     "section_type": "medications",
+     "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+     "section_order": 4
+    },
+    {
+     "section_id": 1154,
+     "encounter_id": 6843,
+     "section_type": "allergies",
+     "section_text": "NKDA",
+     "section_order": 5
+    },
+    {
+     "section_id": 1155,
+     "encounter_id": 6843,
+     "section_type": "family_history",
+     "section_text": "- Maternal grandmother with otosclerosis\n- Mother with hypothyroidism and goiter\n- Father with cholelithiasis",
+     "section_order": 6
+    },
+    {
+     "section_id": 1156,
+     "encounter_id": 6843,
+     "section_type": "social_history",
+     "section_text": "Smoking: Never. Alcohol: None. Occupation: Laboratory technician.",
+     "section_order": 7
+    },
+    {
+     "section_id": 1157,
+     "encounter_id": 6843,
+     "section_type": "vitals",
+     "section_text": "Her blood pressure is 120/78 mmHg",
+     "section_order": 8
+    },
+    {
+     "section_id": 1158,
+     "encounter_id": 6843,
+     "section_type": "physical_exam",
+     "section_text": "Her physical examination is normal",
+     "section_order": 9
+    },
+    {
+     "section_id": 1159,
+     "encounter_id": 6843,
+     "section_type": "imaging",
+     "section_text": "A routine transvaginal ultrasound reveals a cervical length of 2.3 cm with no funnelling. There are no signs of placenta previa or fetal anomalies",
+     "section_order": 10
+    }
+   ]
+  },
+  "6844": {
+   "encounter_id": 6844,
+   "patient_id": 1679,
+   "date": "2020-07-15",
+   "type": "outpatient",
+   "chief_complaint": "Routine prenatal visit at 24 weeks gestation with occasional mild spotting",
+   "department": "Obstetrics & Gynecology",
+   "attending": "Dr. Maria Gonzalez",
+   "sections": [
+    {
+     "section_id": 1160,
+     "encounter_id": 6844,
+     "section_type": "chief_complaint",
+     "section_text": "Routine prenatal visit at 24 weeks gestation with occasional mild spotting",
+     "section_order": 0
+    },
+    {
+     "section_id": 1161,
+     "encounter_id": 6844,
+     "section_type": "hpi",
+     "section_text": "28-year-old gravida 3 para 2 with chronic lower back pain, otosclerosis, and thyroid nodule returns for prenatal care. She reports feeling well with good fetal movement. Her previous deliveries were uncomplicated vaginal births. Her prenatal course has been unremarkable except for occasional mild vaginal spotting.",
+     "section_order": 1
+    },
+    {
+     "section_id": 1162,
+     "encounter_id": 6844,
+     "section_type": "pmh",
+     "section_text": "Active Problem List:\n- Thyroid nodule with suspicious sonographic features for malignancy (diagnosed 2020-01-15)\n- Otosclerosis (diagnosed 2020-04-15)\n- Short cervix in pregnancy (diagnosed 2020-06-15)\n- Chronic lower back pain\n- Thyroid nodule with suspicious sonographic features",
+     "section_order": 2
+    },
+    {
+     "section_id": 1163,
+     "encounter_id": 6844,
+     "section_type": "psh",
+     "section_text": "- Uncomplicated vaginal delivery x2",
+     "section_order": 3
+    },
+    {
+     "section_id": 1164,
+     "encounter_id": 6844,
+     "section_type": "medications",
+     "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+     "section_order": 4
+    },
+    {
+     "section_id": 1165,
+     "encounter_id": 6844,
+     "section_type": "allergies",
+     "section_text": "NKDA",
+     "section_order": 5
+    },
+    {
+     "section_id": 1166,
+     "encounter_id": 6844,
+     "section_type": "family_history",
+     "section_text": "- Maternal grandmother with otosclerosis\n- Mother with hypothyroidism and goiter\n- Father with cholelithiasis",
+     "section_order": 6
+    },
+    {
+     "section_id": 1167,
+     "encounter_id": 6844,
+     "section_type": "social_history",
+     "section_text": "Smoking: Never. Alcohol: None. Occupation: Laboratory technician.",
+     "section_order": 7
+    },
+    {
+     "section_id": 1168,
+     "encounter_id": 6844,
+     "section_type": "vitals",
+     "section_text": "The patient's blood pressure is 120/78 mmHg, heart rate is 82 beats per minute",
+     "section_order": 8
+    },
+    {
+     "section_id": 1169,
+     "encounter_id": 6844,
+     "section_type": "physical_exam",
+     "section_text": "Physical examination is unremarkable",
+     "section_order": 9
+    },
+    {
+     "section_id": 1170,
+     "encounter_id": 6844,
+     "section_type": "imaging",
+     "section_text": "Her obstetric ultrasound today shows a low-lying placenta, 1.5 cm from the internal cervical os, with evidence of myometrial thinning and multiple placental lacunae.",
+     "section_order": 10
+    }
+   ]
+  },
+  "6847": {
+   "encounter_id": 6847,
+   "patient_id": 1679,
+   "date": "2020-09-15",
+   "type": "outpatient",
+   "chief_complaint": "Routine prenatal visit with questions about occupational chemical exposure and dietary fish intake",
+   "department": "Obstetrics & Gynecology",
+   "attending": "Dr. Maria Gonzalez",
+   "sections": [
+    {
+     "section_id": 1171,
+     "encounter_id": 6847,
+     "section_type": "chief_complaint",
+     "section_text": "Routine prenatal visit with questions about occupational chemical exposure and dietary fish intake",
+     "section_order": 0
+    },
+    {
+     "section_id": 1172,
+     "encounter_id": 6847,
+     "section_type": "hpi",
+     "section_text": "The patient returns for routine prenatal care at approximately 32 weeks gestation with a history of chronic lower back pain, otosclerosis, thyroid nodule with suspicious sonographic features, short cervix, and placenta accreta. She reports feeling well and has been adhering to a healthy diet. She mentions that she has been eating fish regularly to increase her intake of omega-3 fatty acids, as she read it is beneficial for fetal brain development. She is concerned about the types of fish she should be consuming and asks for advice. She provides a list of fish she commonly eats, which includes salmon, canned light tuna, swordfish, and shrimp.",
+     "section_order": 1
+    },
+    {
+     "section_id": 1173,
+     "encounter_id": 6847,
+     "section_type": "pmh",
+     "section_text": "Active Problem List:\n- Thyroid nodule with suspicious sonographic features for malignancy (diagnosed 2020-01-15)\n- Otosclerosis (diagnosed 2020-04-15)\n- Short cervix in pregnancy (diagnosed 2020-06-15)\n- Placenta accreta (diagnosed 2020-07-15)\n- Chronic lower back pain\n- Thyroid nodule with suspicious sonographic features",
+     "section_order": 2
+    },
+    {
+     "section_id": 1174,
+     "encounter_id": 6847,
+     "section_type": "psh",
+     "section_text": "- Uncomplicated vaginal delivery x2",
+     "section_order": 3
+    },
+    {
+     "section_id": 1175,
+     "encounter_id": 6847,
+     "section_type": "medications",
+     "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+     "section_order": 4
+    },
+    {
+     "section_id": 1176,
+     "encounter_id": 6847,
+     "section_type": "allergies",
+     "section_text": "NKDA",
+     "section_order": 5
+    },
+    {
+     "section_id": 1177,
+     "encounter_id": 6847,
+     "section_type": "family_history",
+     "section_text": "- Maternal grandmother with otosclerosis\n- Mother with hypothyroidism and goiter\n- Father with cholelithiasis",
+     "section_order": 6
+    },
+    {
+     "section_id": 1178,
+     "encounter_id": 6847,
+     "section_type": "social_history",
+     "section_text": "Smoking: Never. Alcohol: None. Occupation: Laboratory technician.",
+     "section_order": 7
+    },
+    {
+     "section_id": 1179,
+     "encounter_id": 6847,
+     "section_type": "vitals",
+     "section_text": "Blood pressure of 120/78 mmHg, heart rate of 72 beats per minute",
+     "section_order": 8
+    },
+    {
+     "section_id": 1180,
+     "encounter_id": 6847,
+     "section_type": "physical_exam",
+     "section_text": "Her physical examination is normal, with a fundal height appropriate for gestational age. She has no signs of edema, and fetal heart tones are normal.",
+     "section_order": 9
+    }
+   ]
+  },
+  "6846": {
+   "encounter_id": 6846,
+   "patient_id": 1679,
+   "date": "2020-10-15",
+   "type": "ed",
+   "chief_complaint": "Decreased fetal movements for 12 hours in setting of chronic oxycodone use",
+   "department": "Emergency Medicine",
+   "attending": "Dr. James O'Brien",
+   "sections": [
+    {
+     "section_id": 1181,
+     "encounter_id": 6846,
+     "section_type": "chief_complaint",
+     "section_text": "Decreased fetal movements for 12 hours in setting of chronic oxycodone use",
+     "section_order": 0
+    },
+    {
+     "section_id": 1182,
+     "encounter_id": 6846,
+     "section_type": "hpi",
+     "section_text": "The patient is a 28-year-old female with chronic lower back pain, otosclerosis, and a thyroid nodule with suspicious sonographic features who presents to the emergency department with decreased fetal movements for 12 hours. Her pregnancy has been uncomplicated, and she has received regular prenatal care. She received her last dose of oxycodone 4 hours ago.",
+     "section_order": 1
+    },
+    {
+     "section_id": 1183,
+     "encounter_id": 6846,
+     "section_type": "pmh",
+     "section_text": "Active Problem List:\n- Thyroid nodule with suspicious sonographic features for malignancy (diagnosed 2020-01-15)\n- Otosclerosis (diagnosed 2020-04-15)\n- Short cervix in pregnancy (diagnosed 2020-06-15)\n- Placenta accreta (diagnosed 2020-07-15)\n- Occupational chemical exposure (diagnosed 2020-09-15)\n- Chronic lower back pain\n- Thyroid nodule with suspicious sonographic features",
+     "section_order": 2
+    },
+    {
+     "section_id": 1184,
+     "encounter_id": 6846,
+     "section_type": "psh",
+     "section_text": "- Uncomplicated vaginal delivery x2",
+     "section_order": 3
+    },
+    {
+     "section_id": 1185,
+     "encounter_id": 6846,
+     "section_type": "medications",
+     "section_text": "She takes prescribed oxycodone.\n\nHome Medications:\n- Prenatal vitamin 1 tablet PO daily",
+     "section_order": 4
+    },
+    {
+     "section_id": 1186,
+     "encounter_id": 6846,
+     "section_type": "allergies",
+     "section_text": "NKDA",
+     "section_order": 5
+    },
+    {
+     "section_id": 1187,
+     "encounter_id": 6846,
+     "section_type": "family_history",
+     "section_text": "- Maternal grandmother with otosclerosis\n- Mother with hypothyroidism and goiter\n- Father with cholelithiasis",
+     "section_order": 6
+    },
+    {
+     "section_id": 1188,
+     "encounter_id": 6846,
+     "section_type": "social_history",
+     "section_text": "She denies any recent use of alcohol, tobacco, or illicit drugs",
+     "section_order": 7
+    },
+    {
+     "section_id": 1189,
+     "encounter_id": 6846,
+     "section_type": "vitals",
+     "section_text": "Vital signs are stable",
+     "section_order": 8
+    },
+    {
+     "section_id": 1190,
+     "encounter_id": 6846,
+     "section_type": "physical_exam",
+     "section_text": "Uterine fundal height is appropriate for gestational age. Fetal heart rate monitoring shows a baseline rate of 130 beats per minute with minimal variability and no accelerations or decelerations.",
+     "section_order": 9
+    }
+   ]
+  },
+  "6845": {
+   "encounter_id": 6845,
+   "patient_id": 1679,
+   "date": "2020-11-15",
+   "type": "ed",
+   "chief_complaint": "Fever, myalgia, and back pain 24 hours after consuming deli meats and unpasteurized cheese",
+   "department": "Emergency Medicine",
+   "attending": "Dr. Priya Patel",
+   "sections": [
+    {
+     "section_id": 1191,
+     "encounter_id": 6845,
+     "section_type": "chief_complaint",
+     "section_text": "Fever, myalgia, and back pain 24 hours after consuming deli meats and unpasteurized cheese",
+     "section_order": 0
+    },
+    {
+     "section_id": 1192,
+     "encounter_id": 6845,
+     "section_type": "hpi",
+     "section_text": "This 28-year-old pregnant patient with chronic lower back pain, otosclerosis, and thyroid nodule with suspicious sonographic features, returning after last month's ED visit, presents to the emergency department with a 24-hour history of fever, myalgia, and back pain. She reports no recent travel, sick contacts, or urinary symptoms. She mentions she attended a family picnic two days ago, where she consumed homemade cheese and deli meats.",
+     "section_order": 1
+    },
+    {
+     "section_id": 1193,
+     "encounter_id": 6845,
+     "section_type": "pmh",
+     "section_text": "Active Problem List:\n- Thyroid nodule with suspicious sonographic features for malignancy (diagnosed 2020-01-15)\n- Otosclerosis (diagnosed 2020-04-15)\n- Short cervix in pregnancy (diagnosed 2020-06-15)\n- Placenta accreta (diagnosed 2020-07-15)\n- Occupational chemical exposure (diagnosed 2020-09-15)\n- Maternal opioid use during pregnancy (diagnosed 2020-10-15)\n- Chronic lower back pain\n- Thyroid nodule with suspicious sonographic features",
+     "section_order": 2
+    },
+    {
+     "section_id": 1194,
+     "encounter_id": 6845,
+     "section_type": "psh",
+     "section_text": "- Uncomplicated vaginal delivery x2",
+     "section_order": 3
+    },
+    {
+     "section_id": 1195,
+     "encounter_id": 6845,
+     "section_type": "medications",
+     "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+     "section_order": 4
+    },
+    {
+     "section_id": 1196,
+     "encounter_id": 6845,
+     "section_type": "allergies",
+     "section_text": "NKDA",
+     "section_order": 5
+    },
+    {
+     "section_id": 1197,
+     "encounter_id": 6845,
+     "section_type": "family_history",
+     "section_text": "- Maternal grandmother with otosclerosis\n- Mother with hypothyroidism and goiter\n- Father with cholelithiasis",
+     "section_order": 6
+    },
+    {
+     "section_id": 1198,
+     "encounter_id": 6845,
+     "section_type": "social_history",
+     "section_text": "Smoking: Never. Alcohol: None. Occupation: Laboratory technician.",
+     "section_order": 7
+    },
+    {
+     "section_id": 1199,
+     "encounter_id": 6845,
+     "section_type": "vitals",
+     "section_text": "On examination, her temperature is 38.9°C (102°F), blood pressure is 120/75 mmHg, pulse is 100/min, and respiratory rate is 18/min",
+     "section_order": 8
+    },
+    {
+     "section_id": 1200,
+     "encounter_id": 6845,
+     "section_type": "physical_exam",
+     "section_text": "The abdomen is soft, with mild tenderness in the left upper quadrant. Fetal heart tones are normal.",
+     "section_order": 9
+    },
+    {
+     "section_id": 1201,
+     "encounter_id": 6845,
+     "section_type": "labs",
+     "section_text": "Laboratory studies reveal:\n\n- White blood cell count: 15,000/mm³ (Normal: 4,500-11,000/mm³)\n- Hemoglobin: 12.5 g/dL (Normal: 11.6-15.0 g/dL)\n- Platelets: 250,000/mm³ (Normal: 150,000-400,000/mm³)\n- Blood cultures are pending.",
+     "section_order": 10
+    },
+    {
+     "section_id": 1202,
+     "encounter_id": 6845,
+     "section_type": "imaging",
+     "section_text": "An obstetric ultrasound shows no abnormalities.",
+     "section_order": 11
+    }
+   ]
+  },
+  "6840": {
+   "encounter_id": 6840,
+   "patient_id": 1679,
+   "date": "2020-12-15",
+   "type": "ed",
+   "chief_complaint": "Sudden onset epigastric and right upper quadrant pain after fatty meal with nausea and vomiting",
+   "department": "Emergency Medicine",
+   "attending": "Dr. David Kim",
+   "sections": [
+    {
+     "section_id": 1203,
+     "encounter_id": 6840,
+     "section_type": "chief_complaint",
+     "section_text": "Sudden onset epigastric and right upper quadrant pain after fatty meal with nausea and vomiting",
+     "section_order": 0
+    },
+    {
+     "section_id": 1204,
+     "encounter_id": 6840,
+     "section_type": "hpi",
+     "section_text": "This 28-year-old female with chronic lower back pain, otosclerosis, and suspicious thyroid nodule presents with abdominal pain amid a pregnancy complicated by short cervix, placenta accreta, and recent listeriosis. She describes the pain as sharp, constant, and worse after eating, especially following a fatty lunch earlier today. She also reports nausea and a single episode of vomiting. She denies urinary symptoms, vaginal discharge, or uterine contractions. Her current pregnancy has been uncomplicated so far, though she admits to missing a few prenatal visits due to work conflicts.",
+     "section_order": 1
+    },
+    {
+     "section_id": 1205,
+     "encounter_id": 6840,
+     "section_type": "pmh",
+     "section_text": "Active Problem List:\n- Thyroid nodule with suspicious sonographic features for malignancy (diagnosed 2020-01-15)\n- Otosclerosis (diagnosed 2020-04-15)\n- Short cervix in pregnancy (diagnosed 2020-06-15)\n- Placenta accreta (diagnosed 2020-07-15)\n- Occupational chemical exposure (diagnosed 2020-09-15)\n- Maternal opioid use during pregnancy (diagnosed 2020-10-15)\n- Maternal listeriosis (diagnosed 2020-11-15)\n- Chronic lower back pain\n- Thyroid nodule with suspicious sonographic features\n\nHer first pregnancy was delivered at term without complication.",
+     "section_order": 2
+    },
+    {
+     "section_id": 1206,
+     "encounter_id": 6840,
+     "section_type": "psh",
+     "section_text": "- Uncomplicated vaginal delivery x2",
+     "section_order": 3
+    },
+    {
+     "section_id": 1207,
+     "encounter_id": 6840,
+     "section_type": "medications",
+     "section_text": "Home Medications:\n- Oxycodone 5 mg PO every 6 hours as needed for chronic back pain\n- Prenatal vitamin 1 tablet PO daily",
+     "section_order": 4
+    },
+    {
+     "section_id": 1208,
+     "encounter_id": 6840,
+     "section_type": "allergies",
+     "section_text": "NKDA",
+     "section_order": 5
+    },
+    {
+     "section_id": 1209,
+     "encounter_id": 6840,
+     "section_type": "family_history",
+     "section_text": "- Maternal grandmother with otosclerosis\n- Mother with hypothyroidism and goiter\n- Father with cholelithiasis",
+     "section_order": 6
+    },
+    {
+     "section_id": 1210,
+     "encounter_id": 6840,
+     "section_type": "social_history",
+     "section_text": "Smoking: Never. Alcohol: None. Occupation: Laboratory technician.",
+     "section_order": 7
+    },
+    {
+     "section_id": 1211,
+     "encounter_id": 6840,
+     "section_type": "vitals",
+     "section_text": "On examination, her temperature is 38.1°C (100.6°F), pulse 104/min, and BP 112/68 mm Hg.",
+     "section_order": 8
+    },
+    {
+     "section_id": 1212,
+     "encounter_id": 6840,
+     "section_type": "physical_exam",
+     "section_text": "Abdominal exam reveals tenderness in the right upper quadrant with mild guarding. There is a positive Murphy sign. The remainder of her physical and pelvic exam is unremarkable.",
+     "section_order": 9
+    },
+    {
+     "section_id": 1213,
+     "encounter_id": 6840,
+     "section_type": "labs",
+     "section_text": "Laboratory studies show a mildly elevated WBC count.",
+     "section_order": 10
+    },
+    {
+     "section_id": 1214,
+     "encounter_id": 6840,
+     "section_type": "imaging",
+     "section_text": "A right upper quadrant ultrasound reveals gallstones with gallbladder wall thickening and pericholecystic fluid, but no biliary duct dilation.",
+     "section_order": 11
+    }
+   ]
+  }
+ }
+}
