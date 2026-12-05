@@ -93,9 +93,10 @@ The owner writes `runs/<id>/ideal.md` as Markdown. The pipeline only reads it. `
   - the masked problem list
 
   It's cached in `runs/_charts/<patient_id>.json`; `--refresh-charts` re-fetches.
-- **Order.** Response 1 or 2 is chosen with a random generator seeded with the task ID, so the order is stable across rebuilds.
+- **Order.** The first time a task is built, Response 1 or 2 is chosen with a random generator seeded with the task ID and a secret salt stored in `key.json`, so the order can't be recomputed from the page. Later builds reuse the task's most recent slot from `key.json`, so the order is stable across rebuilds and new versions.
+- **Normalisation.** Both responses go through the same normalisation before versioning: a leading BOM is dropped, line endings become LF, trailing whitespace is stripped from every line, and surrounding blank lines are removed. Formatting can't tell them apart.
 - **Task version.** The first 12 hex characters of the SHA-256 of the prompt, the model response and the owner's response.
-- **Key.** `key.json` is `{tasks: {<task id>: {latest: <version>, versions: {<version>: {model_slot: 1|2, model, served_by}}}}}`. Older versions are kept, so ratings of an earlier version can still be unblinded. It is never published.
+- **Key.** `key.json` is `{salt: <hex>, tasks: {<task id>: {latest: <version>, versions: {<version>: {model_slot: 1|2, model, served_by}}}}}`. Older versions are kept, so ratings of an earlier version can still be unblinded. It is never published.
 - **Page payload.** Per task: ID, version, patient ID, prompt, `response_1`, `response_2`, plus the charts, deduplicated by patient. It contains no slot labels, model names, trace or key data.
 - **Self-identification warning.** Build warns, without failing, when a response contains phrases that could reveal its source (for example "as an AI", "Claude", "language model"), so the owner can edit before publishing.
 - **Output.** `site/index.html`: a single self-contained file, built from the template in `pairwise/page/` with the payload inlined as JSON.

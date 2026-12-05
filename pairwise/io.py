@@ -7,7 +7,12 @@ from typing import Any
 
 
 def read_json(path: Path) -> Any:
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    """Parse a JSON file; a syntax error names the file. utf-8-sig accepts a BOM from hand-edited files."""
+    text = Path(path).read_text(encoding="utf-8-sig")
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as e:
+        raise json.JSONDecodeError(f"{path} is not valid JSON: {e.msg}", e.doc, e.pos) from None
 
 
 def write_json(path: Path, obj: Any) -> None:

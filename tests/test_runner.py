@@ -189,3 +189,47 @@ def test_pause_turn_continues_the_loop(fake_ehr):
     assert len(second) == 2 and second[-1] == {"role": "assistant", "content": paused.content}
     assert "tool_choice" not in client.requests[1]
     assert rec["tool_calls_used"] == 0
+
+
+def test_auth_type_error_stops_the_batch(tmp_path, fake_ehr, monkeypatch):
+    from pairwise.runner import CREDENTIALS_MESSAGE, MissingCredentials
+
+    monkeypatch.setattr("pairwise.runner.load_chart_problems", lambda db, pid: PROBLEMS)
+    client = RaisingClient([TypeError('"Could not resolve authentication method. Expected one of api_key, '
+                                      'auth_token, or credentials to be set."')])
+    other = Task(id="other", patient_id=1679, prompt="p")
+    with pytest.raises(MissingCredentials) as e:
+        run_tasks([TASK, other], runs_dir=tmp_path, ehr=fake_ehr, client=client,
+                  db_path=tmp_path / "x.db", log=lambda *_: None)
+    assert str(e.value) == CREDENTIALS_MESSAGE
+    assert len(client.requests) == 1  # the second task never ran
+
+
+def test_other_type_errors_still_raise(tmp_path, fake_ehr, monkeypatch):
+    monkeypatch.setattr("pairwise.runner.load_chart_problems", lambda db, pid: PROBLEMS)
+    client = RaisingClient([TypeError("unexpected keyword argument 'foo'")])
+    with pytest.raises(TypeError, match="foo"):
+        run_tasks([TASK], runs_dir=tmp_path, ehr=fake_ehr, client=client,
+                  db_path=tmp_path / "x.db", log=lambda *_: None)
+
+
+CRED_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE")
+
+
+@pytest.mark.parametrize("var", CRED_VARS)
+def test_has_credentials_from_env(monkeypatch, var):
+    from pairwise.runner import has_credentials
+    for v in CRED_VARS:
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setattr("pairwise.runner._profile_on_disk", lambda: False)
+    assert has_credentials() is False
+    monkeypatch.setenv(var, "x")
+    assert has_credentials() is True
+
+
+def test_has_credentials_from_saved_login(monkeypatch):
+    from pairwise.runner import has_credentials
+    for v in CRED_VARS:
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setattr("pairwise.runner._profile_on_disk", lambda: True)
+    assert has_credentials() is True

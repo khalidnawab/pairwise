@@ -18,3 +18,13 @@ def test_paths_layout(tmp_path):
 def test_default_paths_honours_env(monkeypatch, tmp_path):
     monkeypatch.setenv("PAIRWISE_ROOT", str(tmp_path))
     assert default_paths().root == tmp_path
+
+
+def test_read_json_error_names_the_file(tmp_path):
+    import json
+
+    import pytest
+    p = tmp_path / "bad.json"
+    p.write_text("{oops", encoding="utf-8")
+    with pytest.raises(json.JSONDecodeError, match="bad.json"):
+        read_json(p)

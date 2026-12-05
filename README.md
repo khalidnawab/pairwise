@@ -10,6 +10,8 @@ cd synthetic_hospital && docker compose up -d && cd ..   # EHR simulator on http
 export ANTHROPIC_API_KEY=...                               # or `ant auth login`
 ```
 
+In PowerShell, set the key with `$env:ANTHROPIC_API_KEY="..."` instead of `export`.
+
 ## Workflow
 
 1. **Write tasks** in `tasks/*.yaml` (see `tasks/example.yaml`).
@@ -19,20 +21,51 @@ export ANTHROPIC_API_KEY=...                               # or `ant auth login`
    - The output is `runs/<task id>/model.json`: the answer plus the full tool trace.
    - Already-run tasks are skipped unless you pass `--force`.
    - Other flags: `--task <id>` (repeatable), `--model`, `--effort`, `--max-tokens`, `--no-fallbacks`.
+   - It stops with exit code 4 if no Anthropic credentials are found (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_PROFILE`, or a saved `ant auth login`).
 3. **Write your improved response** in `runs/<task id>/ideal.md`.
+   - A BOM, CRLF line endings, trailing spaces and surrounding blank lines are normalised away, the same way for both responses.
 4. **Check progress:** `.venv/Scripts/python -m pairwise status`
    - Notes flag truncated answers and answers given by a fallback model.
+   - A task whose prompt, patient or `mask` setting changed since its model run shows as changed; re-run it with `run --task <id> --force`.
 5. **Build the page:** `.venv/Scripts/python -m pairwise build`
-   - This writes `site/index.html`, and updates `key.json`, which records which response is Claude's.
+   - This writes `key.json`, which records which response is Claude's, and then `site/index.html`.
    - It fetches each masked chart from the running simulator and caches it in `runs/_charts` (`--refresh-charts` refetches).
-   - **Never share `key.json`.**
-   - Watch for warnings about responses that could reveal their source.
+   - Tasks whose prompt, patient or `mask` setting changed since the model run are skipped until re-run.
+   - **Never share `key.json`.** It holds a secret salt that decides each new task's response order; once a task is in the key, its order stays the same on every rebuild.
+   - Watch for warnings. They flag responses that could reveal their source (self-identification, tool or ID names such as `section_id` or `encounter 12345`), truncated answers, and answers given by a fallback model. Edit or re-run before publishing.
 6. **Publish:** ask Claude Code to publish `site/index.html` as the rating artifact.
+   - Claude Code must declare these capabilities when publishing:
+
+     ```json
+     {"db": {"rules": [{"path": "ratings", "read": "admin", "write": "owner"},
+                       {"path": "ratings/{self}", "read": "interact", "write": "interact"}]},
+      "user": {}}
+     ```
+
+     Each rater can then read and write only their own `ratings/<rater id>` document, and only you can list them all.
+   - After publishing, ask Claude Code to verify the rules: one ArtifactData `list` of `ratings`, plus the same read at a lower `as_level` (which must be refused).
    - Rebuild and republish to the same link whenever you add tasks; ratings are kept.
    - Share the link with raters at **Contributor** access, not Viewer or Editor. Viewers cannot save ratings, and editors can read every rater's ratings.
-7. **Export:** ask Claude Code to export the ratings, which saves `runs/_ratings.json`. Then run `.venv/Scripts/python -m pairwise export`.
+7. **Export:** ask Claude Code to export the ratings, which saves `runs/_ratings.json` in this shape:
+
+   ```json
+   {"documents": [{"id": "<rater id>", "data": {"tasks": {"<task id>": {"version": "...", "preference": 1, "scores": {}, "danger": {}, "comments": {}}}}}]}
+   ```
+
+   Then run `.venv/Scripts/python -m pairwise export`.
    - This writes `results.csv` and `results.jsonl`.
-   - Optional: `runs/_raters.json` maps rater IDs to names. Flags: `--ratings`, `--names`, `--out`.
+   - Optional: `runs/_raters.json` is a `{"<rater id>": "<name>"}` map that fills the `rater_name` column. Flags: `--ratings`, `--names`, `--out`.
+   - Ratings on a task that is no longer on the page (skipped or removed in a later build) still export, unblinded with the last version recorded in `key.json`.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | OK |
+| 1 | Some tasks failed (`run`), or nothing was ready to build (`build`) |
+| 2 | Bad input: a bad task file, unknown task ID, missing or malformed JSON (`model.json`, `key.json`, ratings) |
+| 3 | Simulator problem: it can't be reached, or a chart could not be fetched |
+| 4 | Missing Anthropic credentials (`run`) |
 
 ## What raters give
 
@@ -52,8 +85,10 @@ Per task, each rater picks a preference on an 8-point scale (strong preference f
 
 ## What raters see
 
-The chart and both responses, with assessment and plan sections removed and the coded problem list replaced by the documented history. This is the same view Claude had. Responses appear as "Response 1/2" in a fixed random order per task. Raters never see the tool trace.
+The chart and both responses, with assessment and plan sections removed and the coded problem list replaced by the documented history. This is the same view Claude had. The chart narrative (HPI, past medical history) can still name earlier diagnoses; that is genuine documented history, the same as the simulator's own masked view, not a leak. Responses appear as "Response 1/2" in a fixed random order per task. Raters never see the tool trace.
 
 ## Tests
 
 `.venv/Scripts/python -m pytest` (unit tests). `PAIRWISE_LIVE=1 .venv/Scripts/python -m pytest tests/test_live.py` (needs the simulator, plus an API key for the agent test).
+
+In PowerShell: `$env:PAIRWISE_LIVE="1"; .venv/Scripts/python -m pytest tests/test_live.py`.

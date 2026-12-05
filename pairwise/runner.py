@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
@@ -30,6 +31,32 @@ SYSTEM_PROMPT = """You are a clinical assistant working inside a hospital electr
 - Your final message is shown to the clinician as your answer, so don't describe the tools or how you searched."""
 
 BUDGET_MESSAGE = "You have used all available chart lookups. Answer the question now with what you have found."
+
+CREDENTIAL_ENV_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE")
+CREDENTIALS_MESSAGE = ('no Anthropic credentials. Set ANTHROPIC_API_KEY (PowerShell: $env:ANTHROPIC_API_KEY="..."; '
+                       'Git Bash: export ANTHROPIC_API_KEY=...) or run `ant auth login`.')
+
+
+class MissingCredentials(RuntimeError):
+    """No usable Anthropic credentials; every task in the batch would fail the same way."""
+
+
+def _profile_on_disk() -> bool:
+    """True if the SDK would find a saved login (from `ant auth login`) without any env var."""
+    from anthropic.lib.credentials import default_credentials
+
+    try:
+        return default_credentials() is not None
+    except Exception:  # a broken saved profile: let the SDK report it properly when the run starts
+        return True
+
+
+def has_credentials() -> bool:
+    return any(os.environ.get(v) for v in CREDENTIAL_ENV_VARS) or _profile_on_disk()
+
+
+def _is_auth_type_error(e: TypeError) -> bool:
+    return "authentication" in str(e).lower()
 
 
 class RunFailed(RuntimeError):
@@ -175,6 +202,11 @@ def run_tasks(tasks: list[Task], *, runs_dir: Path, ehr, client, db_path: Path, 
             chart_problems = load_chart_problems(db_path, task.patient_id)
             record = run_task(task, ehr=ehr, client=client, chart_problems=chart_problems, settings=settings)
         except EHRUnavailable:
+            raise
+        except TypeError as e:
+            # The SDK raises a bare TypeError when it finds no credentials; that is fatal for the batch.
+            if _is_auth_type_error(e):
+                raise MissingCredentials(CREDENTIALS_MESSAGE) from e
             raise
         except (RunFailed, EHRToolError, KeyError, FileNotFoundError, anthropic.APIError) as e:
             write_json(task_dir / "error.json", {"task_id": task.id, "error": f"{type(e).__name__}: {e}",
