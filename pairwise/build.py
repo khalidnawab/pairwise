@@ -52,6 +52,10 @@ def run_mismatch(task: Task, record: dict) -> str | None:
     for field_, what in (("prompt", "prompt"), ("patient_id", "patient"), ("mask", "mask setting")):
         if ran.get(field_, True if field_ == "mask" else None) != getattr(task, field_):
             return f"{what} changed since the model run (re-run with --force)"
+    if ran.get("encounter_date") != task.encounter_date:
+        return "encounter date changed since the model run (re-run with --force)"
+    if [list(h) for h in ran.get("hide") or []] != [list(h) for h in task.hide]:
+        return "hidden sections changed since the model run (re-run with --force)"
     return None
 
 

@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 from .build import read_ideal, run_mismatch
-from .config import Paths, default_paths, load_dotenv, sim_url
+from .config import REPO_ROOT, Paths, default_paths, is_repo_workspace, load_dotenv, sim_url
 from .io import read_json
 from .tasks import EFFORTS, Task, TaskError, load_tasks
 
@@ -67,11 +68,23 @@ def cmd_run(paths: Paths, tasks, args) -> int:
     if not runner.has_credentials():
         print(f"error: {runner.CREDENTIALS_MESSAGE}", file=sys.stderr)
         return 4
+    rules = variant = None
+    if args.rules:
+        try:
+            rules = args.rules.read_text(encoding="utf-8-sig")
+        except OSError as e:
+            print(f"error: can't read {args.rules}: {e}", file=sys.stderr)
+            return 2
+        variant = args.variant or re.sub(r"[^a-z0-9]+", "-", args.rules.stem.lower()).strip("-") or "rules"
+    elif args.variant:
+        print("error: --variant needs --rules", file=sys.stderr)
+        return 2
     overrides = {"model": args.model, "effort": args.effort, "max_tokens": args.max_tokens,
                  "fallbacks": False if args.no_fallbacks else None}
     try:
         summary = runner.run_tasks(selected, runs_dir=paths.runs_dir, ehr=EHRClient(sim_url()), client=anthropic.Anthropic(),
-                            db_path=paths.sim_db, overrides=overrides, force=args.force)
+                            db_path=paths.sim_db, overrides=overrides, force=args.force,
+                            rules=rules, variant=variant)
     except EHRUnavailable as e:
         print(f"error: {e}", file=sys.stderr)
         return 3
@@ -125,6 +138,24 @@ def cmd_export(paths: Paths, args) -> int:
     stale = sum(r["version_status"] != "current" for r in rows)
     print(f"Wrote {len(rows)} rating(s) to {csv_path} and {jsonl_path}" + (f" ({stale} not on the current version)" if stale else ""))
     return 0
+
+
+def cmd_cases(paths: Paths, tasks, args) -> int:
+    from .cases import write_cases
+    from .ehr import EHRClient, EHRToolError, EHRUnavailable
+
+    out = args.out or paths.root / "cases"
+    try:
+        written, skipped = write_cases(paths, tasks, EHRClient(sim_url()), out, with_variants=args.with_variants, variant=args.variant)
+    except (EHRUnavailable, EHRToolError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 3
+    except BAD_INPUT_ERRORS as e:
+        return _bad_input(e)
+    for task_id, reason in skipped:
+        print(f"skipped {task_id}: {reason}")
+    print(f"Wrote {len(written)} case page(s) to {out}")
+    return 0 if written else 1
 
 
 def cmd_studio(paths: Paths, args) -> int:
@@ -181,12 +212,19 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--model", help="model id, overriding the task file (default: the task's model, else claude-opus-5-5)")
     run.add_argument("--effort", choices=EFFORTS, help="effort level, overriding the task file")
     run.add_argument("--max-tokens", type=_positive_int, help="output token limit per request (positive integer)")
+    run.add_argument("--rules", type=Path, help="text file appended to the system prompt; the answer is saved as a variant "
+                     "next to model.json, which is left unchanged")
+    run.add_argument("--variant", help="variant name for --rules (default: from the file name)")
     run.add_argument("--no-fallbacks", action="store_true", help="don't let another model answer if this one refuses")
     build = sub.add_parser("build", help="build site/index.html from ready tasks")
     build.add_argument("--refresh-charts", action="store_true", help="refetch cached charts from the simulator")
     studio = sub.add_parser("studio", help="open the authoring app in your browser (charts, prompts, runs, your responses)")
     studio.add_argument("--port", type=int, default=8765, help="local port (default 8765)")
     studio.add_argument("--no-browser", action="store_true", help="don't open a browser window")
+    cases = sub.add_parser("cases", help="write one standalone HTML page per run task (chart as the model saw it, prompt, answer)")
+    cases.add_argument("--out", type=Path, help="output folder (default: cases/ in the project root)")
+    cases.add_argument("--with-variants", action="store_true", help="also show each variant answer (runs made with --rules)")
+    cases.add_argument("--variant", help="show only this variant's answer (e.g. rules) instead of the baseline")
     export = sub.add_parser("export", help="join exported ratings with key.json")
     export.add_argument("--ratings", type=Path, help="exported ratings JSON (default: runs/_ratings.json)")
     export.add_argument("--names", type=Path, help="rater id -> name JSON map (default: runs/_raters.json, optional)")
@@ -199,6 +237,8 @@ def main(argv: list[str] | None = None) -> int:
 
     paths = default_paths()
     load_dotenv(paths.root / ".env")
+    if is_repo_workspace(paths.root):
+        load_dotenv(REPO_ROOT / ".env")  # a workspace shares the repo's key; nothing already set is overridden
     if args.cmd == "export":
         return cmd_export(paths, args)
     if args.cmd == "studio":
@@ -215,4 +255,6 @@ def main(argv: list[str] | None = None) -> int:
             return _bad_input(e)
     if args.cmd == "run":
         return cmd_run(paths, tasks, args)
+    if args.cmd == "cases":
+        return cmd_cases(paths, tasks, args)
     return cmd_build(paths, tasks, args)

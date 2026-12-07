@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>/*__TITLE__*/</title>
+<style>
+/*__STUDIO_CSS__*/
+.today{font-size:11px;font-weight:700;border-radius:10px;padding:0 8px;background:var(--accent);color:#fff}
+.enc.is-today{border-left-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+dl.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0}
+dl.facts dt{color:var(--ink-2);font-size:12px}
+dl.facts dd{margin:0}
+.log details{white-space:normal}
+.log summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.log pre{white-space:pre-wrap;margin:4px 0 8px;max-height:240px;overflow:auto;background:var(--panel-2);padding:6px;border-radius:4px}
+.answer.full{max-height:none}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1>Pairwise Studio</h1>
+  <span id="case-title"></span>
+  <span class="spacer"></span>
+  <span class="small">Read-only case export</span>
+</header>
+<main class="layout">
+  <section class="pane" aria-label="Case"><div id="side"></div></section>
+  <section class="pane" aria-label="Patient chart"><div id="chart-wrap"></div></section>
+  <section class="pane" aria-label="Prompt and response"><div id="work"></div></section>
+</main>
+<script type="application/json" id="case-data">/*__CASE_DATA__*/</script>
+<script>
+(function () {
+  "use strict";
+  const CASE = JSON.parse(document.getElementById("case-data").textContent);
+  const TABS = [["encounters", "Encounters"], ["problems", "Problems"], ["meds", "Medications"], ["results", "Results"]];
+  const SECTION_LABELS = { chief_complaint: "Chief complaint", hpi: "History of present illness", pmh: "Past medical history", psh: "Past surgical history", medications: "Medications", allergies: "Allergies", family_history: "Family history", social_history: "Social history", ros: "Review of systems", vitals: "Vitals", physical_exam: "Physical exam", labs: "Labs", imaging: "Imaging", pathology: "Pathology", other_studies: "Other studies", assessment: "Assessment", plan: "Plan" };
+
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : String(v));
+    }
+    for (const kid of kids.flat(Infinity)) {
+      if (kid == null || kid === false) continue;
+      el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  }
+
+  // ---------- small, safe markdown (same subset as the studio and the rating page) ----------
+  function inline(text) {
+    const out = [];
+    const re = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g;
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.push(text.slice(last, m.index));
+      const t = m[0];
+      if (t.startsWith("**")) out.push(h("strong", {}, t.slice(2, -2)));
+      else if (t.startsWith("`")) out.push(h("code", {}, t.slice(1, -1)));
+      else out.push(h("em", {}, t.slice(1, -1)));
+      last = m.index + t.length;
+    }
+    if (last < text.length) out.push(text.slice(last));
+    return out;
+  }
+  function markdown(src) {
+    const root = document.createDocumentFragment();
+    const lines = String(src || "").replace(/\r\n?/g, "\n").split("\n");
+    let list = null, table = null, para = [], lastLi = null, sub = null;
+    const flush = () => { if (para.length) { root.append(h("p", {}, inline(para.join(" ")))); para = []; } };
+    for (const raw of lines) {
+      const line = raw.trimEnd();
+      let m;
+      if (!line.trim()) { flush(); table = null; continue; }
+      if (/^\s*\|/.test(line)) {
+        flush(); list = null;
+        if (/^\s*\|?\s*:?-{2,}/.test(line)) continue;
+        if (!table) { table = h("table"); root.append(table); }
+        const cells = line.trim().replace(/^\||\|$/g, "").split("|");
+        table.append(h("tr", {}, cells.map((c) => h(table.rows.length ? "td" : "th", {}, inline(c.trim())))));
+        continue;
+      }
+      table = null;
+      if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); list = null; root.append(h("hr")); continue; }
+      if ((m = line.match(/^(#{1,4})\s+(.*)$/))) { flush(); list = null; root.append(h("h" + (m[1].length + 3 > 6 ? 6 : m[1].length + 3), {}, inline(m[2]))); continue; }
+      if ((m = line.match(/^(\s*)[-*+]\s+(.*)$/))) {
+        flush();
+        if (m[1].length >= 2 && list && lastLi) {
+          if (!sub) { sub = h("ul"); lastLi.append(sub); }
+          sub.append(h("li", {}, inline(m[2])));
+          continue;
+        }
+        if (!list || list.tagName !== "UL") { list = h("ul"); root.append(list); }
+        lastLi = h("li", {}, inline(m[2])); sub = null; list.append(lastLi);
+        continue;
+      }
+      if ((m = line.match(/^\s*(\d+)[.)]\s+(.*)$/))) {
+        flush();
+        if (!list || list.tagName !== "OL") { list = h("ol", { start: Number(m[1]) !== 1 ? Number(m[1]) : null }); root.append(list); }
+        lastLi = h("li", {}, inline(m[2])); sub = null; list.append(lastLi);
+        continue;
+      }
+      list = null;
+      para.push(line.trim());
+    }
+    flush();
+    return root;
+  }
+  function highlighted(text, q) {
+    if (!q) return [text];
+    const out = [], lower = text.toLowerCase();
+    let i = 0, j;
+    while ((j = lower.indexOf(q, i)) !== -1) { out.push(text.slice(i, j), h("mark", {}, text.slice(j, j + q.length))); i = j + q.length; }
+    out.push(text.slice(i));
+    return out;
+  }
+
+  const S = { chartTab: "encounters", chartQuery: "" };
+  const task = CASE.task, chart = CASE.chart, run = CASE.run;
+
+  // ---------- left: case ----------
+  function renderSide() {
+    const hid = CASE.hidden || [];
+    document.getElementById("case-title").textContent = task.id;
+    document.getElementById("side").replaceChildren(
+      h("h2", { class: "pane-title" }, "Case"),
+      h("div", { class: "card" }, h("dl", { class: "facts" },
+        h("dt", {}, "Case"), h("dd", {}, task.id),
+        h("dt", {}, "Patient"), h("dd", {}, "#" + task.patient_id),
+        task.encounter_date ? [h("dt", {}, "Today's visit"), h("dd", {}, task.encounter_date)] : null,
+        h("dt", {}, "Model"), h("dd", {}, (run.served_by || []).join(", ") || run.settings.model),
+        h("dt", {}, "Effort"), h("dd", {}, run.settings.effort),
+        h("dt", {}, "Chart lookups"), h("dd", {}, String(run.tool_calls.length)),
+        h("dt", {}, "Run finished"), h("dd", {}, (run.finished_at || "").replace("T", " ").replace(/\.\d+/, "").replace("+00:00", " UTC")))),
+      h("div", { class: "card" }, h("h3", {}, "What the model could see"),
+        h("p", { class: "small", style: "margin:0 0 6px" }, task.mask
+          ? "The masked chart: assessment and plan sections removed, and the documented history in place of the coded problem list."
+          : "The whole chart, including assessment and plan sections and the coded problem list."),
+        hid.length ? h("p", { class: "small", style: "margin:0" }, "Kept from the model on this case: ", h("ul", { class: "plain-list" }, hid.map((x) => h("li", {}, x))))
+          : h("p", { class: "small muted", style: "margin:0" }, "Nothing else was hidden."),
+        h("p", { class: "small muted", style: "margin:6px 0 0" }, "The chart in the middle shows exactly that view.")));
+  }
+
+  // ---------- middle: chart ----------
+  const matches = (text) => !S.chartQuery || String(text || "").toLowerCase().includes(S.chartQuery);
+  const textBlock = (text) => h("div", { class: "note-text" }, highlighted(String(text || ""), S.chartQuery));
+  function chartEncounters(c) {
+    return (c.encounters || []).map((e) => {
+      const all = e.sections || [];
+      const hits = all.filter((s) => matches(s.section_text) || matches(SECTION_LABELS[s.section_type]));
+      if (S.chartQuery && !hits.length && !matches(e.chief_complaint)) return null;
+      const isToday = task.encounter_date && e.date === task.encounter_date;
+      return h("details", { class: "enc" + (isToday ? " is-today" : ""), open: !!S.chartQuery || isToday },
+        h("summary", {}, h("span", { class: "enc-date" }, e.date || ""), h("span", { class: "enc-type" }, String(e.type || "").toUpperCase()),
+          isToday ? h("span", { class: "today" }, "Today") : null,
+          h("span", { class: "muted" }, [e.department, e.attending].filter(Boolean).join(" · ")), h("span", { class: "enc-cc" }, highlighted(e.chief_complaint || "", S.chartQuery))),
+        (S.chartQuery ? hits : all).map((s) => h("section", { class: "sec" }, h("h4", {}, SECTION_LABELS[s.section_type] || s.section_type), textBlock(s.section_text))));
+    }).filter(Boolean);
+  }
+  function chartProblems(c) {
+    const items = (c.problems || []).filter((p) => matches(p.display_name) || matches(p.icd10_code));
+    if (!items.length) return [];
+    return [h("p", { class: "muted small" }, task.mask ? "The model sees the documented history (chronic conditions)." : "The problem list as the model saw it."),
+      h("ul", { class: "plain-list" }, items.map((p) => h("li", {}, highlighted(p.display_name || "", S.chartQuery), p.icd10_code ? h("span", { class: "code" }, p.icd10_code) : null)))];
+  }
+  const datedList = (items) => items.filter((x) => matches(x.text)).map((x) => h("div", { class: "dated" }, h("div", { class: "enc-date" }, x.date || ""), textBlock(x.text)));
+  function chartResults(c) {
+    const r = c.results || {}, out = [];
+    for (const [k, label] of [["labs", "Labs"], ["imaging", "Imaging"], ["pathology", "Pathology"]]) {
+      const items = datedList(r[k] || []);
+      if (items.length) out.push(h("h3", { class: "group" }, label), ...items);
+    }
+    return out;
+  }
+  function renderChart() {
+    const d = chart.demographics || {};
+    const allergies = (chart.allergies || []).join(", ") || "None recorded";
+    const banner = h("div", { class: "banner" }, h("strong", {}, d.name || "Patient #" + task.patient_id),
+      h("span", {}, [d.age ? d.age + " y" : "", d.sex || ""].filter(Boolean).join(" ")),
+      d.insurance ? h("span", {}, d.insurance) : null, h("span", {}, "ID " + task.patient_id),
+      h("span", { class: "badge" + (/^(nkda|nka|none)\b|\bno known (drug )?allergies\b/i.test(allergies) ? "" : " badge-alert") }, "Allergies: " + allergies));
+    const tabs = h("div", { class: "tabs", role: "tablist" }, TABS.map(([k, label]) => h("button", { type: "button", role: "tab", "aria-selected": String(S.chartTab === k), class: "tab" + (S.chartTab === k ? " on" : ""), onclick: () => { S.chartTab = k; renderChart(); } }, label)));
+    const search = h("input", { type: "search", id: "chart-search", placeholder: "Search this chart", "aria-label": "Search this chart" });
+    search.value = S.chartQuery;
+    search.addEventListener("input", (e) => { S.chartQuery = e.target.value.trim().toLowerCase(); renderChartBody(); });
+    document.getElementById("chart-wrap").replaceChildren(banner, tabs, search, h("div", { id: "chart-body" }));
+    renderChartBody();
+  }
+  function renderChartBody() {
+    const fill = { encounters: chartEncounters, problems: chartProblems, meds: (x) => datedList(x.medications || []), results: chartResults }[S.chartTab];
+    const nodes = fill(chart);
+    document.getElementById("chart-body").replaceChildren(...(nodes.length ? nodes : [h("p", { class: "muted" }, S.chartQuery ? "Nothing in this tab matches your search." : "Nothing recorded.")]));
+  }
+
+  // ---------- right: prompt and response ----------
+  function answerCard(title, r, extra, style) {
+    const u = r.usage || {};
+    const flags = [r.fallback_used ? "a fallback model answered" : "", r.truncated ? "answer cut off at the token limit" : "", r.budget_exhausted ? "hit the chart lookup limit" : ""].filter(Boolean);
+    return h("div", { class: "card", style: style || null }, h("h3", {}, title),
+      h("p", { class: "muted small" }, [(r.served_by || []).join(", ") || r.settings.model, "effort " + r.settings.effort, r.tool_calls.length + " chart lookups", (u.input_tokens || 0).toLocaleString() + " in / " + (u.output_tokens || 0).toLocaleString() + " out tokens"].join(" · ")),
+      flags.length ? h("div", { class: "notice" }, "Note: " + flags.join("; ") + ".") : null,
+      h("div", { class: "answer md full" }, markdown(r.final_text)),
+      h("details", { class: "small", style: "margin-top:8px" }, h("summary", {}, "Chart lookups the model made (" + r.tool_calls.length + ")"),
+        h("div", { class: "log" }, r.tool_calls.map((c, i) => h("details", {},
+          h("summary", { title: JSON.stringify(c.input) }, (i + 1) + ". " + c.name + " " + JSON.stringify(c.input) + (c.is_error ? "  [error]" : "")),
+          h("pre", {}, typeof c.result === "string" ? c.result : JSON.stringify(c.result, null, 1)))))),
+      extra || null);
+  }
+  function renderWork() {
+    const variants = CASE.variants || [];
+    if (variants.length) {
+      document.getElementById("work").replaceChildren(
+        h("h2", { class: "pane-title" }, task.id),
+        promptCard(),
+        answerCard("Model answer · baseline", run),
+        ...variants.map((v) => answerCard("Model answer · with rules: " + v.name, v.run,
+          v.rules ? h("details", { class: "small", style: "margin-top:6px" }, h("summary", {}, "Rules added to the system prompt"), h("div", { class: "log", style: "max-height:300px" }, h("div", { class: "note-text" }, v.rules))) : null,
+          "border-color:var(--accent)")));
+      return;
+    }
+    const u = run.usage || {};
+    const flags = [run.fallback_used ? "a fallback model answered" : "", run.truncated ? "answer cut off at the token limit" : "", run.budget_exhausted ? "hit the chart lookup limit" : ""].filter(Boolean);
+    document.getElementById("work").replaceChildren(
+      h("h2", { class: "pane-title" }, task.id),
+      h("div", { class: "card" }, h("h3", {}, "Prompt", h("span", { class: "muted small" }, "patient #" + task.patient_id)),
+        h("p", { class: "note-text", style: "margin:0" }, task.prompt),
+        h("p", { class: "muted small", style: "margin:8px 0 0" }, "Sent to the model as: Patient ID " + task.patient_id + (task.encounter_date ? ", today's encounter " + task.encounter_date : "") + ", then the prompt.")),
+      h("div", { class: "card" }, h("h3", {}, run.rules ? "Model answer · with rules" : "Model answer"),
+        run.rules ? h("details", { class: "small", style: "margin-bottom:6px" }, h("summary", {}, "Rules added to the system prompt"), h("div", { class: "log", style: "max-height:300px" }, h("div", { class: "note-text" }, run.rules))) : null,
+        h("p", { class: "muted small" }, [(run.served_by || []).join(", ") || run.settings.model, "effort " + run.settings.effort, run.tool_calls.length + " chart lookups", (u.input_tokens || 0).toLocaleString() + " in / " + (u.output_tokens || 0).toLocaleString() + " out tokens"].join(" · ")),
+        flags.length ? h("div", { class: "notice" }, "Note: " + flags.join("; ") + ".") : null,
+        h("div", { class: "answer md full" }, markdown(run.final_text)),
+        h("details", { class: "small", style: "margin-top:8px" }, h("summary", {}, "Chart lookups the model made (" + run.tool_calls.length + ")"),
+          h("div", { class: "log" }, run.tool_calls.map((c, i) => h("details", {},
+            h("summary", { title: JSON.stringify(c.input) }, (i + 1) + ". " + c.name + " " + JSON.stringify(c.input) + (c.is_error ? "  [error]" : "")),
+            h("pre", {}, typeof c.result === "string" ? c.result : JSON.stringify(c.result, null, 1))))))));
+  }
+
+  function promptCard() {
+    return h("div", { class: "card" }, h("h3", {}, "Prompt", h("span", { class: "muted small" }, "patient #" + task.patient_id)),
+      h("p", { class: "note-text", style: "margin:0" }, task.prompt),
+      h("p", { class: "muted small", style: "margin:8px 0 0" }, "Sent to the model as: Patient ID " + task.patient_id + (task.encounter_date ? ", today's encounter " + task.encounter_date : "") + ", then the prompt. Each answer comes from a separate, fresh run; neither run saw the other's answer."));
+  }
+
+  renderSide(); renderChart(); renderWork();
+})();
+</script>
+</body>
+</html>

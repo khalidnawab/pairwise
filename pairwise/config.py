@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_SIM_URL = "http://localhost:8000"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SIM_DB_REL = Path("synthetic_hospital") / "benchmark_v1.3.db"
 
 
 @dataclass(frozen=True)
@@ -35,9 +37,12 @@ class Paths:
     def key_path(self) -> Path:
         return self.root / "key.json"
 
+    # Set only by default_paths(); a Paths built directly always uses its own root's dataset.
+    sim_db_override: Path | None = None
+
     @property
     def sim_db(self) -> Path:
-        return self.root / "synthetic_hospital" / "benchmark_v1.3.db"
+        return self.sim_db_override or self.root / SIM_DB_REL
 
     @property
     def ratings_path(self) -> Path:
@@ -50,7 +55,19 @@ class Paths:
 
 def default_paths() -> Paths:
     root = os.environ.get("PAIRWISE_ROOT")
-    return Paths(Path(root) if root else Path(__file__).resolve().parent.parent)
+    base = Path(root) if root else REPO_ROOT
+    env_db = os.environ.get("PAIRWISE_SIM_DB")
+    if env_db:
+        return Paths(base, Path(env_db))
+    if is_repo_workspace(base) and not (base / SIM_DB_REL).exists():
+        return Paths(base, REPO_ROOT / SIM_DB_REL)  # a workspace reads the repo's dataset
+    return Paths(base)
+
+
+def is_repo_workspace(root: Path) -> bool:
+    """A root inside the repo (e.g. workspaces/<name>) that shares the repo's dataset and .env."""
+    r = Path(root).resolve()
+    return r != REPO_ROOT and REPO_ROOT in r.parents
 
 
 def sim_url() -> str:

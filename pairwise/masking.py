@@ -61,6 +61,82 @@ def mask(tool: str, obs: Any, chart_problems: list[dict]) -> Any:
     return replace_problem_list(tool, strip_outcome_sections(obs), chart_problems)
 
 
+def hide_sections(tool: str, args: dict, obs: Any, hidden: set[tuple[int, str]]) -> Any:
+    """Remove the task's hidden (encounter_id, section_type) pairs from a tool reply.
+
+    Sections carry encounter_id and section_type (encounter detail, view_section, search_chart).
+    view_results items carry only encounter_id; their type is the call's result_type.
+    """
+    if not hidden:
+        return obs
+    result_type = _norm_type(args.get("result_type", "")) if tool == "view_results" else None
+
+    def is_hidden(o: Any) -> bool:
+        if not isinstance(o, dict) or "encounter_id" not in o:
+            return False
+        stype = o.get("section_type")
+        stype = _norm_type(stype) if stype is not None else result_type
+        try:
+            eid = int(o["encounter_id"])
+        except (TypeError, ValueError):
+            return False
+        return stype is not None and (eid, stype) in hidden
+
+    def walk(o: Any) -> Any:
+        if isinstance(o, list):
+            return [walk(i) for i in o if not is_hidden(i)]
+        if isinstance(o, dict):
+            return {k: walk(v) for k, v in o.items()}
+        return o
+
+    if is_hidden(obs):  # a single section asked for by id
+        return dict(SECTION_NOT_FOUND)
+    return walk(obs)
+
+
+# A `hide` entry with this section name hides the diagnoses first coded at that encounter.
+DIAGNOSES = "diagnoses"
+
+
+def load_new_diagnoses(db_path: Path, patient_id: int, encounter_ids) -> set[int]:
+    """Diagnosis ids first coded at one of encounter_ids (not at any earlier encounter of the patient).
+
+    An encounter's coded diagnoses are the non-distractor diagnoses of the board questions it was built from.
+    """
+    encounter_ids = {int(e) for e in encounter_ids}
+    if not encounter_ids:
+        return set()
+    con = sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)
+    try:
+        rows = con.execute(
+            "SELECT encounter_id, source_question_ids FROM longitudinal_encounters "
+            "WHERE CAST(patient_id AS TEXT) = ? ORDER BY encounter_order, encounter_id", (str(patient_id),)).fetchall()
+        first: dict[int, int] = {}
+        for eid, qids in rows:
+            for q in json.loads(qids or "[]"):
+                for (d,) in con.execute("SELECT diagnosis_id FROM question_diagnoses "
+                                        "WHERE question_id = ? AND role != 'distractor'", (q,)):
+                    first.setdefault(int(d), int(eid))
+    finally:
+        con.close()
+    return {d for d, eid in first.items() if eid in encounter_ids}
+
+
+def hide_diagnoses(tool: str, obs: Any, dx_ids: set[int]) -> Any:
+    """Drop the given diagnosis ids from the problem list (view_problem_list, open_chart)."""
+    if not dx_ids:
+        return obs
+
+    def keep(p: Any) -> bool:
+        return not (isinstance(p, dict) and p.get("diagnosis_id") in dx_ids)
+
+    if tool == "view_problem_list" and isinstance(obs, list):
+        return [p for p in obs if keep(p)]
+    if tool == "open_chart" and isinstance(obs, dict) and isinstance(obs.get("active_problems"), list):
+        return {**obs, "active_problems": [p for p in obs["active_problems"] if keep(p)]}
+    return obs
+
+
 def chart_problems_from_profile(profile: dict) -> list[dict]:
     out = []
     for c in profile.get("chronic_conditions") or []:

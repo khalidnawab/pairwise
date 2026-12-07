@@ -36,11 +36,15 @@ The studio listens only on this computer and refuses requests from other website
 
 1. **Write tasks** in `tasks/*.yaml` (see `tasks/example.yaml`).
    - Optional per-task fields: `model`, `effort` (`low` to `max`), `max_tokens`, `mask` (default `true`).
+   - For prompts asked at a particular visit: `encounter_date: 2025-01-15` tells Claude which encounter is "today", and `hide: [{encounter_id: 8693, section: imaging}]` keeps a section of that visit from Claude (for example the imaging it is asked to order). `section: diagnoses` instead removes the diagnoses first coded at that visit from the problem list, which matters with `mask: false`: the coded diagnosis of a visit is the dataset's answer for it, and a real chart would not list it yet. Pick a visit that is the patient's last; Claude can see every encounter in the chart, including later ones.
+   - **Separate workspace:** set `PAIRWISE_ROOT` to a folder inside the repo (such as `workspaces/eval-p01-p12`) to keep its own `tasks/`, `runs/`, `site/` and `key.json`. It reads the repo's dataset and `.env`. PowerShell: `$env:PAIRWISE_ROOT="workspaces/eval-p01-p12"; .venv/Scripts/python -m pairwise studio --port 8766`.
 2. **Run Claude:** `.venv/Scripts/python -m pairwise run`
    - Claude answers each new task by navigating the chart with read-only EHR tools.
    - The output is `runs/<task id>/model.json`: the answer plus the full tool trace.
    - Already-run tasks are skipped unless you pass `--force`.
    - Other flags: `--task <id>` (repeatable), `--model`, `--effort`, `--max-tokens`, `--no-fallbacks`.
+   - **Rules variant:** `--rules rules/clinical_response_rules.md` appends the file to the system prompt and saves the answer as `runs/<task id>/variant-<name>.json` (name from `--variant`, or the file name). `model.json` is never touched, and the studio shows each variant next to the baseline.
+   - **Standalone pages:** `.venv/Scripts/python -m pairwise cases --out <folder>` writes one read-only HTML page per task (chart as the model saw it, prompt, answer). Add `--variant rules` to show the rules answer instead, or `--with-variants` to show both.
    - It stops with exit code 4 if no Anthropic credentials are found (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_PROFILE`, or a saved `ant auth login`).
 3. **Write your improved response** in `runs/<task id>/ideal.md`.
    - A BOM, CRLF line endings, trailing spaces and surrounding blank lines are normalised away, the same way for both responses.
@@ -105,7 +109,7 @@ Per task, each rater picks a preference on an 8-point scale (strong preference f
 
 ## What raters see
 
-The chart and both responses, with assessment and plan sections removed and the coded problem list replaced by the documented history. This is the same view Claude had. The chart narrative (HPI, past medical history) can still name earlier diagnoses; that is genuine documented history, the same as the simulator's own masked view, not a leak. Responses appear as "Response 1/2" in a fixed random order per task. Raters never see the tool trace.
+The chart and both responses, with assessment and plan sections removed and the coded problem list replaced by the documented history. This is the same view Claude had, except that sections a task `hide`s from Claude are still shown to raters. The chart narrative (HPI, past medical history) can still name earlier diagnoses; that is genuine documented history, the same as the simulator's own masked view, not a leak. Responses appear as "Response 1/2" in a fixed random order per task. Raters never see the tool trace.
 
 ## Tests
 

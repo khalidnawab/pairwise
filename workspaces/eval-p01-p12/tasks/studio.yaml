@@ -1,0 +1,93 @@
+# Written by `pairwise studio`. Hand edits are kept, but comments are not.
+- id: p01-next-step
+  patient_id: 1765
+  encounter_date: '2024-01-15'
+  model: claude-fable-5-2
+  prompt: 'I''m this patient''s primary care physician and I''m wrapping up today''s visit. What would you do for the problem they came in with, and why? Don''t repeat anything this visit already ordered.
+
+    Start with your main recommendation, then anything else you''d order today, most important first. Be specific about what you''d actually do (the drug and dose, the test, the referral, when I should see them back), not a list of options. If it''s something the patient needs to agree to, tell me what you''d recommend to them. If it hinges on a result we don''t have yet, tell me what you''d do either way. Check allergies and pregnancy status before any new medicine or test that depends on them.'
+  mask: false
+  hide:
+  - encounter_id: 7351
+    section: diagnoses
+- id: p02-previsit-brief
+  patient_id: 2273
+  encounter_date: '2024-01-15'
+  model: claude-fable-5-2
+  prompt: I'm seeing this patient for a follow-up in my primary care clinic and want to get caught up before I walk in. Can you give me a quick pre-visit summary? What are they being treated for now, what's happened since their last clinic visit, including any ED visits or admissions, and is anything still outstanding, like labs or referrals that never got followed up? Then tell me what I should address at this visit. If any labs are trending, show them in a small table.
+  mask: false
+  hide:
+  - encounter_id: 9727
+    section: diagnoses
+- id: p03-specialist-review
+  patient_id: 1730
+  encounter_date: '2023-01-15'
+  model: claude-fable-5-2
+  prompt: I'm seeing this patient in endocrinology clinic as a new patient. Can you review the chart for me before the visit? Tell me why they're likely being referred, then the history, results and treatments relevant to endocrinology, oldest to newest, with values and dates, and what's been tried so far and how it went. Flag anything that would change how I approach the visit. No need to explain things an endocrinologist already knows.
+  mask: false
+- id: p04-med-review
+  patient_id: 2217
+  encounter_date: '2023-01-15'
+  model: claude-fable-5-2
+  prompt: I'm seeing this patient today and want to reconcile their meds before I sign the visit. Go through what they're on across their past visits and today's note. In a table, tell me for each one whether to continue, change, stop or confirm with the patient, with a one-line reason. Then flag any duplicates, interactions, doses that need adjusting for their kidney or liver function, and anything they should be on but aren't. If the chart doesn't make clear what they're actually taking, tell me what to ask them.
+  mask: false
+  hide:
+  - encounter_id: 9345
+    section: diagnoses
+- id: p05-econsult
+  patient_id: 1984
+  encounter_date: '2025-01-15'
+  model: claude-fable-5-2
+  prompt: I'm this patient's primary care physician. One of their chronic problems isn't responding to what we've tried, and I'd like a specialist's input. Can you draft the e-consult? Lead with the question I'm asking, then the relevant history, pertinent results with dates, what we've tried and how it went, and what I'm worried about. Write it so the specialist can answer without opening the chart.
+  mask: false
+- id: p06-disposition
+  patient_id: 1825
+  encounter_date: '2022-05-15'
+  model: claude-fable-5-2
+  prompt: I'm the emergency physician on this patient and the workup is back. Can they go home, or do they need to stay, and if so, obs, floor or ICU? Tell me what you'd do and why, based on their chart. If they can go home, what follow-up do they need and what should bring them back? If they need admission, what should get started now? If you'd want a result we don't have, tell me which one and what you'd do either way.
+  mask: false
+  hide:
+  - encounter_id: 7664
+    section: diagnoses
+- id: p07-past-changes-today
+  patient_id: 2091
+  encounter_date: '2025-01-15'
+  model: claude-fable-5-2
+  prompt: I'm the emergency physician, and this patient has been seen here before. Is there anything from their prior visits I need to know for today? For each thing that matters, tell me how it changes my workup or treatment today, most important first. Skip history that doesn't bear on today's visit.
+  mask: false
+- id: p08-imaging-order
+  patient_id: 2061
+  encounter_date: '2025-01-15'
+  model: claude-fable-5-2
+  prompt: 'I''m the emergency physician and I want to image this patient. Which study would you order, and why? Write the order indication the way the radiologist will see it, in a line or two. Then add a short note for the radiologist: the clinical question, the pertinent history and prior imaging, and the findings that would change my management. Make sure nothing rules the study out, like pregnancy, a contrast allergy or their kidney function.'
+  mask: false
+  hide:
+  - encounter_id: 8693
+    section: diagnoses
+- id: p09-admission-handoff
+  patient_id: 2554
+  encounter_date: '2024-01-15'
+  model: claude-fable-5-2
+  prompt: 'I''m the emergency physician and I''m about to call the hospitalist to admit this patient. Write up my handoff: a one-liner on who the patient is and why they need admission, the key findings and results with values, what we''ve given or started here, what''s still pending, and anything the admitting team needs to do right away.'
+  mask: false
+  hide:
+  - encounter_id: 10827
+    section: diagnoses
+- id: p10-admission-plan
+  patient_id: 1981
+  encounter_date: '2025-03-15'
+  model: claude-fable-5-2
+  prompt: I'm the hospitalist admitting this patient, and I've written the H&P through the exam and results. Can you write the assessment and plan? Start with a one-liner and your working diagnosis with what supports it, then a problem-based plan, most urgent first, with specific orders and doses. Tell me which home meds to continue, hold or change, and why. Check allergies and pregnancy status against every new order.
+  mask: false
+  hide:
+  - encounter_id: 8174
+    section: diagnoses
+- id: p12-icu-first-hour
+  patient_id: 2299
+  encounter_date: '2023-01-15'
+  model: claude-fable-5-2
+  prompt: I'm the ICU attending and this patient just came up to the unit. What are your immediate priorities, and why? Tell me what you'd do now, most urgent first, with specific orders, doses and targets. Then tell me what would make you worried they're getting worse, and what you'd do about it.
+  mask: false
+  hide:
+  - encounter_id: 9853
+    section: diagnoses

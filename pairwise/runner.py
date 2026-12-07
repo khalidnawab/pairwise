@@ -12,7 +12,7 @@ import anthropic
 
 from .ehr import EHRToolError, EHRUnavailable, to_anthropic_tools
 from .io import write_json
-from .masking import load_chart_problems, mask
+from .masking import DIAGNOSES, hide_diagnoses, hide_sections, load_chart_problems, load_new_diagnoses, mask
 from .tasks import Task
 
 DEFAULT_MODEL = "claude-opus-5-5"
@@ -105,17 +105,37 @@ def render_result(result: Any) -> str:
     return text
 
 
-def execute_tool(ehr, name: str, args: dict, chart_problems: list[dict], mask_enabled: bool) -> tuple[Any, bool]:
+def execute_tool(ehr, name: str, args: dict, chart_problems: list[dict], mask_enabled: bool,
+                 hidden: set[tuple[int, str]] = frozenset(),
+                 hidden_dx: set[int] = frozenset()) -> tuple[Any, bool]:
     try:
         raw = ehr.call(name, args)
     except EHRToolError as e:
         return {"error": str(e)}, True
     out = mask(name, raw, chart_problems) if mask_enabled else raw
+    out = hide_sections(name, args, out, hidden)
+    out = hide_diagnoses(name, out, hidden_dx)
     return out, isinstance(out, dict) and set(out) == {"error"}
 
 
-def _create(client, settings: RunSettings, messages: list, tools: list, final: bool):
-    kw: dict = dict(model=settings.model, max_tokens=settings.max_tokens, system=SYSTEM_PROMPT,
+def first_message(task: Task) -> str:
+    head = f"Patient ID: {task.patient_id}"
+    if task.encounter_date:
+        head += f"\nToday's encounter: {task.encounter_date}"
+    return f"{head}\n\n{task.prompt}"
+
+
+def system_prompt(rules: str | None = None) -> str:
+    """The base system prompt, with extra response rules appended when a variant run supplies them."""
+    return SYSTEM_PROMPT + ("\n\n" + rules.strip() if rules and rules.strip() else "")
+
+
+def variant_file(variant: str | None) -> str:
+    return f"variant-{variant}.json" if variant else "model.json"
+
+
+def _create(client, settings: RunSettings, messages: list, tools: list, final: bool, system: str = SYSTEM_PROMPT):
+    kw: dict = dict(model=settings.model, max_tokens=settings.max_tokens, system=system,
                     messages=messages, tools=tools, output_config={"effort": settings.effort})
     if final:
         kw["tool_choice"] = {"type": "none"}
@@ -130,17 +150,19 @@ def _fallback_ran(resp) -> bool:
 
 
 def run_task(task: Task, *, ehr, client, chart_problems: list[dict], settings: RunSettings,
-             on_progress: Callable[[dict], None] | None = None) -> dict:
+             hidden_dx: set[int] = frozenset(), rules: str | None = None, on_progress: Callable[[dict], None] | None = None) -> dict:
     """on_progress, if given, is called with small dicts as the run advances (for live displays)."""
     notify = on_progress or (lambda event: None)
     tools = to_anthropic_tools(ehr.tool_definitions())
-    messages: list[dict] = [{"role": "user", "content": f"Patient ID: {task.patient_id}\n\n{task.prompt}"}]
+    messages: list[dict] = [{"role": "user", "content": first_message(task)}]
+    hidden = set(task.hide)
+    system = system_prompt(rules)
     record: dict = {"schema": 1, "task": task.to_dict(), "settings": asdict(settings), "started_at": _now(),
                     "turns": [], "usage": {f: 0 for f in USAGE_FIELDS}}
     calls_used, final, fallback_used, served_by = 0, False, False, set()
     while True:
         try:
-            resp = _create(client, settings, messages, tools, final)
+            resp = _create(client, settings, messages, tools, final, system)
         except anthropic.APIError as e:
             record.update(tool_calls_used=calls_used, budget_exhausted=final, served_by=sorted(served_by),
                           fallback_used=fallback_used, finished_at=_now(), error=f"{type(e).__name__}: {e}")
@@ -167,7 +189,7 @@ def run_task(task: Task, *, ehr, client, chart_problems: list[dict], settings: R
                 out, is_error = {"error": "Tool budget exhausted."}, True
             else:
                 calls_used += 1
-                out, is_error = execute_tool(ehr, b.name, args, chart_problems, task.mask)
+                out, is_error = execute_tool(ehr, b.name, args, chart_problems, task.mask, hidden, hidden_dx)
             turn["tool_calls"].append({"id": b.id, "name": b.name, "input": args, "result": out,
                                        "is_error": is_error, "ms": round((time.perf_counter() - t0) * 1000)})
             notify({"kind": "tool", "n": calls_used, "name": b.name, "input": args, "is_error": is_error})
@@ -184,6 +206,8 @@ def run_task(task: Task, *, ehr, client, chart_problems: list[dict], settings: R
     record.update(final_text=text, stop_reason=last["stop_reason"], tool_calls_used=calls_used,
                   budget_exhausted=final, truncated=last["stop_reason"] == "max_tokens",
                   served_by=sorted(served_by), fallback_used=fallback_used, finished_at=_now())
+    if rules and rules.strip():
+        record["rules"] = rules.strip()
     if last["stop_reason"] == "refusal":
         raise RunFailed("the model refused the request", record)
     if not text:
@@ -193,20 +217,26 @@ def run_task(task: Task, *, ehr, client, chart_problems: list[dict], settings: R
 
 def run_tasks(tasks: list[Task], *, runs_dir: Path, ehr, client, db_path: Path, overrides: dict | None = None,
               force: bool = False, log: Callable[[str], None] = print,
-              on_progress: Callable[[dict], None] | None = None) -> dict:
+              on_progress: Callable[[dict], None] | None = None,
+              rules: str | None = None, variant: str | None = None) -> dict:
+    """With `variant`, the run is saved as runs/<task>/variant-<name>.json and model.json is left alone."""
     summary: dict[str, list[str]] = {"ran": [], "skipped": [], "failed": []}
     for task in tasks:
         task_dir = Path(runs_dir) / task.id
-        out = task_dir / "model.json"
+        out = task_dir / variant_file(variant)
+        err_path = task_dir / ("error.json" if not variant else f"error-{variant}.json")
         if out.exists() and not force:
             summary["skipped"].append(task.id)
             log(f"skip    {task.id} (already run; use --force to redo)")
             continue
         settings = resolve_settings(task, overrides)
-        log(f"run     {task.id} ({settings.model}, effort {settings.effort})")
+        log(f"run     {task.id} ({settings.model}, effort {settings.effort})" + (f" [variant {variant}]" if variant else ""))
         try:
             chart_problems = load_chart_problems(db_path, task.patient_id)
+            hidden_dx = load_new_diagnoses(db_path, task.patient_id,
+                                           {eid for eid, sec in task.hide if sec == DIAGNOSES})
             record = run_task(task, ehr=ehr, client=client, chart_problems=chart_problems, settings=settings,
+                              hidden_dx=hidden_dx, rules=rules,
                               on_progress=on_progress)
         except EHRUnavailable:
             raise
@@ -216,13 +246,15 @@ def run_tasks(tasks: list[Task], *, runs_dir: Path, ehr, client, db_path: Path, 
                 raise MissingCredentials(CREDENTIALS_MESSAGE) from e
             raise
         except (RunFailed, EHRToolError, KeyError, FileNotFoundError, anthropic.APIError) as e:
-            write_json(task_dir / "error.json", {"task_id": task.id, "error": f"{type(e).__name__}: {e}",
+            write_json(err_path, {"task_id": task.id, "error": f"{type(e).__name__}: {e}",
                                                  "at": _now(), "record": getattr(e, "record", None)})
             summary["failed"].append(task.id)
             log(f"FAILED  {task.id}: {type(e).__name__}: {e}")
             continue
+        if variant:
+            record["variant"] = variant
         write_json(out, record)
-        (task_dir / "error.json").unlink(missing_ok=True)
+        err_path.unlink(missing_ok=True)
         summary["ran"].append(task.id)
         notes = [n for n, on in (("fallback model answered", record["fallback_used"]),
                                  ("answer truncated", record["truncated"]),

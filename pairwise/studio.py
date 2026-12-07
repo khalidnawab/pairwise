@@ -200,6 +200,11 @@ class Studio:
             rec = read_json(d / "model.json")
             out["run"] = summarise_run(rec)
             out["warnings"] += self_id_warnings(task.id, "model response", normalise_response(rec.get("final_text") or ""))
+        out["variants"] = []
+        for f in sorted(d.glob("variant-*.json")) if d.is_dir() else []:
+            rec = read_json(f)
+            out["variants"].append({"name": rec.get("variant") or f.stem[len("variant-"):], "run": summarise_run(rec),
+                                    "rules": rec.get("rules") or "", "mismatch": run_mismatch(task, rec)})
         if (d / "error.json").exists():
             err = read_json(d / "error.json")
             newer = (not (d / "model.json").exists()
@@ -270,6 +275,8 @@ class Studio:
             for i, e in enumerate(entries):
                 if isinstance(e, dict) and e.get("id") == task_id:
                     keep = {k: v for k, v in e.items() if k in ("max_tokens", "mask")}
+                    if e.get("patient_id") == pid:  # these point into one patient's chart
+                        keep.update({k: v for k, v in e.items() if k in ("encounter_date", "hide")})
                     entries[i] = {**entry, **keep}
                     break
             else:

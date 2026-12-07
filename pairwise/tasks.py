@@ -8,7 +8,9 @@ import yaml
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-OPTIONAL_FIELDS = {"model", "max_tokens", "effort", "mask"}
+OPTIONAL_FIELDS = {"model", "max_tokens", "effort", "mask", "encounter_date", "hide"}
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+SECTION_RE = re.compile(r"^[a-z_]+$")
 ALLOWED_FIELDS = {"id", "prompt", "patient_id", "patient_ids"} | OPTIONAL_FIELDS
 # Task ids become directory names under runs/; Windows cannot create these.
 RESERVED_IDS = frozenset({"con", "prn", "aux", "nul", *(f"com{n}" for n in range(1, 10)),
@@ -32,9 +34,15 @@ class Task:
     max_tokens: int | None = None
     effort: str | None = None
     mask: bool = True
+    # The visit the prompt is asked "at"; the model is told this date as today's encounter.
+    encounter_date: str | None = None
+    # (encounter_id, section_type) pairs the model must not see, e.g. the imaging it is asked to order.
+    hide: tuple[tuple[int, str], ...] = ()
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        d["hide"] = [list(h) for h in self.hide]
+        return d
 
 
 def _err(file: Path, i: int, msg: str) -> TaskError:
@@ -66,6 +74,25 @@ def _optional(entry: dict, file: Path, i: int) -> dict:
         if not isinstance(entry["mask"], bool):
             raise _err(file, i, "mask must be true or false")
         out["mask"] = entry["mask"]
+    if "encounter_date" in entry:
+        v = entry["encounter_date"]
+        v = v.isoformat() if hasattr(v, "isoformat") else v  # YAML reads a bare date as a date object
+        if not isinstance(v, str) or not DATE_RE.match(v):
+            raise _err(file, i, "encounter_date must be a date like 2025-01-15")
+        out["encounter_date"] = v
+    if "hide" in entry:
+        v = entry["hide"]
+        if not isinstance(v, list):
+            raise _err(file, i, "hide must be a list of {encounter_id, section} entries")
+        hide = []
+        for h in v:
+            eid = h.get("encounter_id") if isinstance(h, dict) else None
+            sec = h.get("section") if isinstance(h, dict) else None
+            if (not isinstance(h, dict) or set(h) != {"encounter_id", "section"} or isinstance(eid, bool)
+                    or not isinstance(eid, int) or eid < 1 or not isinstance(sec, str) or not SECTION_RE.match(sec)):
+                raise _err(file, i, "each hide entry must be {encounter_id: <positive integer>, section: <section type>}")
+            hide.append((eid, sec))
+        out["hide"] = tuple(hide)
     return out
 
 

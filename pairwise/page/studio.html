@@ -296,7 +296,7 @@ h2.pane-title{font-size:15px;margin:0 0 8px;display:flex;gap:8px;align-items:cen
     const banner = h("div", { class: "banner" }, h("strong", {}, d.name || "Patient #" + S.pid),
       h("span", {}, [d.age || p.age ? (d.age || p.age) + " y" : "", d.sex || p.sex || ""].filter(Boolean).join(" ")),
       d.insurance ? h("span", {}, d.insurance) : null, h("span", {}, "ID " + S.pid),
-      c ? h("span", { class: "badge" + (/^(nkda|nka|none)b|bno known (drug )?allergiesb/i.test(allergies) ? "" : " badge-alert") }, "Allergies: " + allergies) : null);
+      c ? h("span", { class: "badge" + (/^(nkda|nka|none)\b|\bno known (drug )?allergies\b/i.test(allergies) ? "" : " badge-alert") }, "Allergies: " + allergies) : null);
     if (S.chartLoading) { wrap.replaceChildren(banner, h("p", { class: "muted" }, "Loading the chart from the simulator… (the first time takes a few seconds)")); return; }
     if (S.chartErr) { wrap.replaceChildren(banner, h("div", { class: "notice err" }, S.chartErr)); return; }
     if (!c) { wrap.replaceChildren(banner); return; }
@@ -446,7 +446,8 @@ h2.pane-title{font-size:15px;margin:0 0 8px;display:flex;gap:8px;align-items:cen
     // model answer
     const runCard = h("div", { class: "card" });
     const runBtn = h("button", { type: "button", class: "btn primary", disabled: st.running, onclick: () => startRun(!!run) }, st.running ? "Running…" : run ? "Re-run" : "Run");
-    runCard.append(h("h3", {}, "Model answer", runBtn));
+    const hasVariants = (d.variants || []).length > 0;
+    runCard.append(h("h3", {}, hasVariants ? "Model answer · baseline" : "Model answer", runBtn));
     if (st.running || (S.job && S.job.status === "running")) runCard.append(h("div", { id: "run-progress" }, progressView()));
     else if (S.job && S.job.status === "failed") runCard.append(h("div", { class: "notice err" }, "The run failed: " + S.job.error));
     else if (d.error && (!run || d.error.newer)) runCard.append(h("div", { class: "notice err" }, (run ? "The last re-run failed, so the answer below is from the run before it: " : "The last run failed: ") + d.error.message));
@@ -463,11 +464,37 @@ h2.pane-title{font-size:15px;margin:0 0 8px;display:flex;gap:8px;align-items:cen
       runCard.append(h("p", { class: "muted" }, "Not run yet. Run sends the prompt to the model, which reads this chart through the EHR tools."));
     }
     out.push(runCard);
+    // variant answers (same prompt and chart, extra rules in the system prompt), for comparison
+    for (const v of d.variants || []) out.push(variantView(v));
     // your response
     out.push(idealView(d));
     const warn = (d.warnings || []);
     if (warn.length) out.push(h("div", { class: "notice" }, h("strong", {}, "Could reveal which answer is which: "), h("ul", { class: "plain-list" }, warn.map((w) => h("li", {}, w.replace(/^[^:]+: /, ""))))));
     return out;
+  }
+
+  function runDetails(r) {
+    const s = r.settings || {}, u = r.usage || {};
+    const flags = [r.fallback_used ? "a fallback model answered" : "", r.truncated ? "answer cut off at the token limit" : "", r.budget_exhausted ? "hit the chart lookup limit" : ""].filter(Boolean);
+    return present(
+      h("p", { class: "muted small" }, [(r.served_by || []).join(", ") || s.model, "effort " + s.effort, r.tool_calls.length + " chart lookups", (u.input_tokens || 0).toLocaleString() + " in / " + (u.output_tokens || 0).toLocaleString() + " out tokens", r.finished_at ? "finished " + r.finished_at.replace("T", " ").replace("+00:00", " UTC") : ""].filter(Boolean).join(" · ")),
+      flags.length ? h("div", { class: "notice" }, "Note: " + flags.join("; ") + ".") : null,
+      h("div", { class: "answer md" }, markdown(r.final_text)),
+      h("details", { class: "small", style: "margin-top:8px" }, h("summary", {}, "Chart lookups the model made (" + r.tool_calls.length + ")"),
+        h("div", { class: "log" }, r.tool_calls.map((c, i) => h("div", { title: JSON.stringify(c.input) }, (i + 1) + ". " + c.name + " " + JSON.stringify(c.input) + (c.is_error ? "  [error]" : ""))))));
+  }
+  function variantView(v) {
+    const useBtn = h("button", { type: "button", class: "btn small", onclick: () => {
+      const ta = document.getElementById("ideal-text");
+      if (!ta) return;
+      if (ta.value.trim() && !window.confirm("Replace what you've written with this answer?")) return;
+      ta.value = v.run.final_text; ta.hidden = false; ta.dispatchEvent(new Event("input")); ta.focus();
+    } }, "Start my response from this");
+    return h("div", { class: "card", style: "border-color:var(--accent)" },
+      h("h3", {}, "Model answer · with rules: " + v.name, useBtn),
+      v.mismatch ? h("div", { class: "notice" }, "The task changed since this run (" + v.mismatch + "), so this answer is out of date.") : null,
+      runDetails(v.run),
+      v.rules ? h("details", { class: "small", style: "margin-top:6px" }, h("summary", {}, "Rules added to the system prompt"), h("div", { class: "log", style: "max-height:300px" }, h("div", { class: "note-text", style: "white-space:pre-wrap" }, v.rules))) : null);
   }
 
   function idealView(d) {
